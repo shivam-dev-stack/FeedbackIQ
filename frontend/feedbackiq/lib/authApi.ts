@@ -1,9 +1,25 @@
 import { apiFetch } from "./api/client";
 
+export type OrgRole = "owner" | "admin" | "analyst" | "viewer";
+
 export interface AuthUser {
   id: string;
   email: string;
   email_verified: boolean;
+}
+
+export interface MembershipSummary {
+  organization_id: string;
+  organization_name: string;
+  organization_slug: string;
+  role: OrgRole;
+  joined_at: string;
+}
+
+export interface MeResponse extends AuthUser {
+  app_user_id: string;
+  full_name: string | null;
+  memberships: MembershipSummary[];
 }
 
 export interface RegisterResponse {
@@ -65,8 +81,8 @@ export async function logout(): Promise<BasicAuthResponse> {
   });
 }
 
-export async function getMe(): Promise<AuthUser> {
-  return apiFetch<AuthUser>("/me", {
+export async function getMe(): Promise<MeResponse> {
+  return apiFetch<MeResponse>("/me", {
     method: "GET",
   });
 }

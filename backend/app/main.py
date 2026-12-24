@@ -1,15 +1,14 @@
 import logging
 
-from fastapi import Depends, FastAPI, status
+from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.routes import projects
+from app.api.routes import organizations, projects, users
 from app.api.routes.auth import router as auth_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
-from app.core.security import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -33,16 +32,9 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(users.router)
+app.include_router(organizations.router)
 app.include_router(projects.router)
-
-
-@app.get("/me")
-async def get_me(user=Depends(get_current_user)):
-    return {
-        "id": str(user.id),
-        "email": user.email,
-        "email_verified": bool(getattr(user, "email_confirmed_at", None)),
-    }
 
 
 @app.get("/health")

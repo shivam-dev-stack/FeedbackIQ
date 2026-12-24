@@ -3,6 +3,7 @@ import React, { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createProject } from '@/lib/projectApi';
 import { ApiError } from '@/lib/api/client';
+import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 import { 
   Sparkles, 
   HelpCircle, 
@@ -19,6 +20,7 @@ import {
 
 export default function App() {
   const router = useRouter();
+  const { activeOrg, canManageProjects, refreshProjects, setActiveProject } = useWorkspace();
   const [projectName, setProjectName] = useState('My SaaS Product');
   const [projectDescription, setProjectDescription] = useState('Web application for small businesses to manage their invoices...');
   const [selectedSource, setSelectedSource] = useState('Customer Reviews');
@@ -42,14 +44,30 @@ export default function App() {
       return;
     }
 
+    if (!activeOrg) {
+      triggerMessage('Please select an organization first.');
+      return;
+    }
+
+    if (!canManageProjects) {
+      triggerMessage('Only organization owners and admins can create projects.');
+      return;
+    }
+
     setIsCreating(true);
 
     try {
-      const project = await createProject({
-        name,
-        description: projectDescription.trim() || null,
-      });
+      const project = await createProject(
+        {
+          name,
+          description: projectDescription.trim() || null,
+        },
+        activeOrg.organization_id
+      );
+      await refreshProjects(activeOrg.organization_id);
+      setActiveProject(project.id);
       triggerMessage(`Project "${project.name}" created successfully!`);
+      router.push('/dashboard/projects');
     } catch (error) {
       console.error('Project creation failed:', error);
       if (error instanceof ApiError && error.status === 401) {

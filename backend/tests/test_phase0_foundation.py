@@ -356,7 +356,7 @@ async def test_active_tenant_context_single_multi_and_unauthorized():
     # Single org default
     db_single = MagicMock()
     r_single = MagicMock()
-    r_single.scalars.return_value.all.return_value = [mem_a]
+    r_single.all.return_value = [(mem_a, SimpleNamespace(id=org_a))]
     db_single.execute = AsyncMock(return_value=r_single)
     ctx = await get_active_tenant_context(user=user, x_organization_id=None, db=db_single)
     assert ctx.membership.organization_id == org_a
@@ -364,7 +364,10 @@ async def test_active_tenant_context_single_multi_and_unauthorized():
     # Multi org without header -> 400
     db_multi = MagicMock()
     r_multi = MagicMock()
-    r_multi.scalars.return_value.all.return_value = [mem_a, mem_b]
+    r_multi.all.return_value = [
+        (mem_a, SimpleNamespace(id=org_a)),
+        (mem_b, SimpleNamespace(id=org_b)),
+    ]
     db_multi.execute = AsyncMock(return_value=r_multi)
     with pytest.raises(HTTPException) as exc_info:
         await get_active_tenant_context(user=user, x_organization_id=None, db=db_multi)
@@ -401,6 +404,7 @@ async def test_project_crud_and_cross_tenant_isolation():
     created_id = uuid4()
     db = MagicMock()
     db.add = MagicMock()
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
 
     async def _refresh(obj):

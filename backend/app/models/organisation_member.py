@@ -55,7 +55,7 @@ class OrganizationMember(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "role = 'owner'",
+            "role IN ('owner', 'admin', 'analyst', 'viewer')",
             name="organization_members_role_check",
         ),
         UniqueConstraint(
