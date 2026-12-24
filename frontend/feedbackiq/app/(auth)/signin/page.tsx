@@ -1,31 +1,47 @@
 'use client';
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { login } from '@/lib/authApi';
+import { ApiError } from '@/lib/api/client';
 
 export default function SignIn() {
+    const router = useRouter();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [rememberMe, setRememberMe] = useState(false);
     const [error, setError] = useState('');
+    const [needsVerification, setNeedsVerification] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const data = await login({
-            email,
-            password
-        });
+        setError('');
+        setNeedsVerification(false);
+        setIsSubmitting(true);
+
         try {
-            if (data.status === '200' && data.success) {
-                // Redirect to dashboard or another page after successful login
-                window.location.href = '/dashboard';
+            const data = await login({
+                email: email.trim(),
+                password,
+            });
+
+            if (data.success) {
+                router.push('/dashboard');
             } else {
                 setError(data.message || 'Login failed. Please try again.');
-                console.error('Login failed:', data);
             }
         } catch (err) {
-            setError('An unexpected error occurred. Please try again later.');
-            console.error('Unexpected error:', err);
+            if (err instanceof ApiError) {
+                if (err.status === 403) {
+                    setNeedsVerification(true);
+                }
+                setError(err.detail);
+            } else {
+                setError('An unexpected error occurred. Please try again later.');
+            }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -80,17 +96,29 @@ export default function SignIn() {
 
                     <button
                         type="submit"
-                        className="w-full py-3.5 rounded-xl bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 transition-all shadow-md"
+                        disabled={isSubmitting}
+                        className="w-full py-3.5 rounded-xl bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md"
                     >
-                        Sign in
+                        {isSubmitting ? 'Signing in...' : 'Sign in'}
                     </button>
                 </form>
 
-                {error && 
-                <p className="text-red-500 text-sm mt-2">{error}</p>}
+                {error && (
+                    <div className="mt-3 text-sm text-red-600" role="alert">
+                        <p>{error}</p>
+                        {needsVerification && (
+                            <Link
+                                href={`/verify-email?email=${encodeURIComponent(email.trim())}`}
+                                className="mt-1 inline-block font-semibold text-purple-600 hover:underline"
+                            >
+                                Resend verification email
+                            </Link>
+                        )}
+                    </div>
+                )}
 
                 <p className="text-center text-xs text-gray-500 mt-6">
-                    Don't have an account? <Link href="/signup" className="text-purple-600 font-semibold hover:underline">Sign up</Link>
+                    Don&apos;t have an account? <Link href="/signup" className="text-purple-600 font-semibold hover:underline">Sign up</Link>
                 </p>
 
             </div>

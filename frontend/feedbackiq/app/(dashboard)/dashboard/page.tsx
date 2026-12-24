@@ -1,18 +1,8 @@
 'use client';
-import {logout} from '@/lib/authApi';
-
-const handleLogout = async () => {
-	try {
-		const data = await logout();
-		if (data.status === '200' && data.success) {
-			window.location.href = '/signin';
-		} else {
-			console.error('Logout failed:', data);
-		}
-	} catch (err) {
-		console.error('Unexpected error during logout:', err);
-	}
-};
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { getMe, logout } from '@/lib/authApi';
+import { ApiError, registerAuthFailureHandler } from '@/lib/api/client';
 
 const stats = [
 	{ label: "Total responses", value: "2,846", change: "+12.8%", note: "vs. last month" },
@@ -28,6 +18,48 @@ const feedback = [
 ];
 
 export default function Dashboard() {
+	const router = useRouter();
+	const [isLoggingOut, setIsLoggingOut] = useState(false);
+	const [logoutError, setLogoutError] = useState('');
+
+	useEffect(() => {
+		let active = true;
+		const unregister = registerAuthFailureHandler(() => {
+			if (active) {
+				router.replace('/signin');
+			}
+		});
+		getMe().catch((err) => {
+			if (!active) return;
+			if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+				router.replace('/signin');
+			}
+		});
+		return () => {
+			active = false;
+			unregister();
+		};
+	}, [router]);
+
+	const handleLogout = async () => {
+		setLogoutError('');
+		setIsLoggingOut(true);
+		try {
+			await logout();
+			router.replace('/signin');
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 401) {
+				router.replace('/signin');
+				return;
+			}
+			setLogoutError(
+				err instanceof Error ? err.message : 'Unable to log out right now. Please try again.'
+			);
+		} finally {
+			setIsLoggingOut(false);
+		}
+	};
+
 	return (
 		<main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-900 sm:px-8 lg:px-10">
 			<div className="mx-auto max-w-7xl">
@@ -37,9 +69,21 @@ export default function Dashboard() {
 						<h1 className="mt-1 text-3xl font-bold tracking-tight">Good morning, Shivam</h1>
 						<p className="mt-2 text-slate-500">Here’s what’s happening with your customer feedback.</p>
 					</div>
-					<button className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:self-auto" onClick={handleLogout}>
-						 Log out
-					</button>
+					<div className="flex flex-col items-start gap-2 sm:items-end">
+						<button
+							type="button"
+							disabled={isLoggingOut}
+							className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+							onClick={handleLogout}
+						>
+							{isLoggingOut ? 'Logging out...' : 'Log out'}
+						</button>
+						{logoutError && (
+							<p className="text-xs font-medium text-rose-600" role="alert">
+								{logoutError}
+							</p>
+						)}
+					</div>
 				</header>
 
 				<section aria-label="Feedback overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

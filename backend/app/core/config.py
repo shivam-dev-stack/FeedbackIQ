@@ -1,4 +1,15 @@
+from typing import Literal
+from urllib.parse import urlparse
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _normalize_origin(url: str) -> str:
+    parsed = urlparse(url.strip())
+    if not parsed.scheme or not parsed.netloc:
+        return url.strip().rstrip("/").lower()
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
 
 
 class Settings(BaseSettings):
@@ -7,11 +18,86 @@ class Settings(BaseSettings):
     SUPABASE_ANON_KEY: str
     SUPABASE_SERVICE_ROLE_KEY: str
 
+    ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
+    DEBUG: bool = False
+    SQL_ECHO: bool = False
+
+    FRONTEND_URL: str = "http://localhost:3000"
+    CORS_ALLOWED_ORIGINS: list[str] = ["http://localhost:3000"]
+
+    COOKIE_SECURE: bool | None = None
+    COOKIE_DOMAIN: str | None = None
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    ACCESS_TOKEN_COOKIE_NAME: str = "fiq_access_token"
+    REFRESH_TOKEN_COOKIE_NAME: str = "fiq_refresh_token"
+    # Scoped to the Next.js same-origin proxy auth prefix so refresh tokens are not sent on API data routes.
+    # Set to "/auth" only if browsers call FastAPI directly without the /api proxy.
+    REFRESH_TOKEN_COOKIE_PATH: str = "/api/auth"
+    CSRF_COOKIE_NAME: str = "fiq_csrf_token"
+    CSRF_HEADER_NAME: str = "X-CSRF-Token"
+    ACCESS_TOKEN_MAX_AGE_SECONDS: int = 3600
+    REFRESH_TOKEN_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("CORS_ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                import json
+
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ALLOWED_ORIGINS JSON value must be a list")
+                return [str(origin).strip() for origin in parsed if str(origin).strip()]
+            return [origin.strip() for origin in raw.split(",") if origin.strip()]
+        return value
+
+    @model_validator(mode="after")
+    def validate_security_settings(self) -> "Settings":
+        if not self.REFRESH_TOKEN_COOKIE_PATH.startswith("/"):
+            raise ValueError("REFRESH_TOKEN_COOKIE_PATH must start with '/'")
+
+        if self.COOKIE_SAMESITE == "none" and not self.cookie_secure_effective:
+            raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=True")
+
+        if self.ENVIRONMENT == "production":
+            if self.COOKIE_SECURE is False:
+                raise ValueError("COOKIE_SECURE cannot be False when ENVIRONMENT='production'")
+            if self.DEBUG:
+                raise ValueError("DEBUG cannot be True when ENVIRONMENT='production'")
+            if self.SQL_ECHO:
+                raise ValueError("SQL_ECHO cannot be True when ENVIRONMENT='production'")
+            if not self.FRONTEND_URL.lower().startswith("https://"):
+                raise ValueError("FRONTEND_URL must use https:// when ENVIRONMENT='production'")
+            for origin in self.CORS_ALLOWED_ORIGINS:
+                if not origin.lower().startswith("https://"):
+                    raise ValueError(
+                        "All CORS_ALLOWED_ORIGINS must use https:// when ENVIRONMENT='production'"
+                    )
+
+        return self
+
+    @property
+    def cookie_secure_effective(self) -> bool:
+        if self.COOKIE_SECURE is not None:
+            return self.COOKIE_SECURE
+        return self.ENVIRONMENT == "production"
+
+    @property
+    def allowed_request_origins(self) -> set[str]:
+        origins = {_normalize_origin(origin) for origin in self.CORS_ALLOWED_ORIGINS if origin}
+        if self.FRONTEND_URL:
+            origins.add(_normalize_origin(self.FRONTEND_URL))
+        return origins
 
 
 settings = Settings()

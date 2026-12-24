@@ -1,5 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { createProject } from '@/lib/projectApi';
+import { ApiError } from '@/lib/api/client';
 import { 
   Sparkles, 
   HelpCircle, 
@@ -10,26 +13,57 @@ import {
   Lightbulb, 
   BarChart3, 
   Target, 
-  CheckCircle2, 
   ArrowRight,
-  User,
-  ShieldAlert,
-  Layers,
   Info
 } from 'lucide-react';
 
 export default function App() {
+  const router = useRouter();
   const [projectName, setProjectName] = useState('My SaaS Product');
   const [projectDescription, setProjectDescription] = useState('Web application for small businesses to manage their invoices...');
   const [selectedSource, setSelectedSource] = useState('Customer Reviews');
   const [selectedGoal, setSelectedGoal] = useState('Understand sentiment');
   const [showAlert, setShowAlert] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
 
-  const triggerMessage = (msg) => {
+  const triggerMessage = (msg: string) => {
     setAlertMessage(msg);
     setShowAlert(true);
     setTimeout(() => setShowAlert(false), 3000);
+  };
+
+  const handleCreateProject = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = projectName.trim();
+
+    if (!name) {
+      triggerMessage('Project name is required.');
+      return;
+    }
+
+    setIsCreating(true);
+
+    try {
+      const project = await createProject({
+        name,
+        description: projectDescription.trim() || null,
+      });
+      triggerMessage(`Project "${project.name}" created successfully!`);
+    } catch (error) {
+      console.error('Project creation failed:', error);
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace('/signin');
+        return;
+      }
+      triggerMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to create project. Please try again.'
+      );
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   return (
@@ -66,7 +100,7 @@ export default function App() {
               src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces" 
               alt="Shivam" 
               className="w-8 h-8 rounded-full object-cover border border-slate-200"
-              onError={(e)=>{e.target.src="https://placehold.co/100x100/6366f1/ffffff?text=S"}}
+              onError={(e) => { e.currentTarget.src = "https://placehold.co/100x100/6366f1/ffffff?text=S"; }}
             />
             <span className="text-sm font-semibold text-slate-700 hidden sm:inline">Shivam</span>
             <ChevronDown className="w-4 h-4 text-slate-400" />
@@ -174,7 +208,7 @@ export default function App() {
             </p>
           </div>
 
-          <div className="space-y-6">
+          <form className="space-y-6" onSubmit={handleCreateProject}>
             {/* Project Name Input */}
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-slate-900">
@@ -185,6 +219,8 @@ export default function App() {
                   type="text" 
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
+                  required
+                  minLength={1}
                   maxLength={150}
                   placeholder="e.g. My SaaS Product" 
                   className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition shadow-sm"
@@ -203,7 +239,7 @@ export default function App() {
               </label>
               <div className="relative">
                 <textarea 
-                  rows="3"
+                  rows={3}
                   value={projectDescription}
                   onChange={(e) => setProjectDescription(e.target.value)}
                   maxLength={500}
@@ -314,6 +350,7 @@ export default function App() {
             {/* Action Buttons */}
             <div className="flex items-center justify-between pt-4 border-t border-slate-100">
               <button 
+                type="button"
                 onClick={() => triggerMessage('Project creation skipped for now.')}
                 className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition px-2 py-1"
               >
@@ -321,13 +358,14 @@ export default function App() {
               </button>
               
               <button 
-                onClick={() => triggerMessage(`Project "${projectName}" created successfully!`)}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-medium text-sm shadow-lg shadow-indigo-200 transition flex items-center gap-2"
+                type="submit"
+                disabled={isCreating}
+                className="bg-indigo-600 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 text-white px-6 py-3 rounded-xl font-medium text-sm shadow-lg shadow-indigo-200 transition flex items-center gap-2"
               >
-                Create project <ArrowRight className="w-4 h-4" />
+                {isCreating ? 'Creating...' : 'Create project'} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          </div>
+          </form>
         </main>
 
         {}

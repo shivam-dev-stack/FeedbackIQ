@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, func, Index
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, func, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import UniqueConstraint
@@ -84,6 +84,14 @@ class FeedbackAnalysis(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "sentiment IN ('positive', 'negative', 'neutral', 'mixed')",
+            name="feedback_analyses_sentiment_check",
+        ),
+        CheckConstraint(
+            "sentiment_score IS NULL OR (sentiment_score >= 0 AND sentiment_score <= 1)",
+            name="feedback_analyses_sentiment_score_check",
+        ),
         UniqueConstraint(
             "feedback_record_id",
             "analysis_run_id",

@@ -26,10 +26,15 @@ def include_object(object, name, type_, reflected, compare_to):
     return True
 
 
-DATABASE_URL = settings.DATABASE_URL.replace(
-    "+asyncpg",
-    "+psycopg"
-)
+def _to_sync_database_url(url: str) -> str:
+    if "+asyncpg" in url:
+        return url.replace("+asyncpg", "+psycopg", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
+
+
+DATABASE_URL = _to_sync_database_url(settings.DATABASE_URL)
 
 
 def run_migrations_offline() -> None:

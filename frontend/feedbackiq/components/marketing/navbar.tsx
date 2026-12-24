@@ -44,7 +44,7 @@ export default function Navbar({ Logo }: { Logo?: string }) {
             {/* Desktop Right Actions (Sign In & CTA) */}
             <div className="hidden md:flex items-center space-x-6">
               <Link
-                href="./signin"
+                href="/signin"
                 className="text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors"
               >
                 Sign in
@@ -88,13 +88,13 @@ export default function Navbar({ Logo }: { Logo?: string }) {
               ))}
             </div>
             <div className="pt-4 border-t border-gray-100 flex flex-col space-y-3">
-              <a
-                href="#signin"
+              <Link
+                href="/signin"
                 onClick={() => setIsOpen(false)}
                 className="text-base font-medium text-gray-700 text-center py-2"
               >
                 Sign in
-              </a>
+              </Link>
               <button
                 onClick={() => {
                   setIsOpen(false);

@@ -1,10 +1,10 @@
 
 import React from 'react';
 import { ArrowRight, Play, CheckCircle2 } from 'lucide-react';
-import Image from 'next/image';
+import Image, { type StaticImageData } from 'next/image';
 
 interface HeroSectionProps {
-    dashboardImageSrc?: string;
+    dashboardImageSrc?: string | StaticImageData;
 }
 
 export default function HeroSection({

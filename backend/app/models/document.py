@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -99,9 +100,18 @@ class Document(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+        onupdate=func.now(),
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "file_type IN ('csv', 'xlsx', 'xls')",
+            name="documents_file_type_check",
+        ),
+        CheckConstraint(
+            "status IN ('uploaded', 'validating', 'processing', 'completed', 'partially_completed', 'failed')",
+            name="documents_status_check",
+        ),
         Index("idx_documents_project_id", "project_id"),
         Index("idx_documents_uploaded_by", "uploaded_by"),
     )

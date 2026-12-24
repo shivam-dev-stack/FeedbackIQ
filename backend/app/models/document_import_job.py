@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,10 @@ class DocumentImportJob(Base):
     __tablename__ = "document_import_jobs"
 
     __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'completed', 'partially_completed', 'failed', 'cancelled')",
+            name="document_import_jobs_status_check",
+        ),
         Index("idx_import_jobs_document_id", "document_id"),
         Index("idx_import_jobs_status", "status"),
     )

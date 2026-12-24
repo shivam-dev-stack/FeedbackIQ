@@ -1,9 +1,9 @@
 import React from 'react';
 import { ArrowRight, BarChart2, MessageSquare, TrendingUp, CheckCircle, Share2 } from 'lucide-react';
-import Image from 'next/image';
+import Image, { type StaticImageData } from 'next/image';
 
 interface ProductPreviewProps {
-    previewImageSrc?: string;
+    previewImageSrc?: string | StaticImageData;
 }
 
 export default function ProductPreview({ previewImageSrc }: ProductPreviewProps) {

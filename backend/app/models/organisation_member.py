@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -13,7 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -53,6 +54,10 @@ class OrganizationMember(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "role = 'owner'",
+            name="organization_members_role_check",
+        ),
         UniqueConstraint(
             "organization_id",
             "user_id",

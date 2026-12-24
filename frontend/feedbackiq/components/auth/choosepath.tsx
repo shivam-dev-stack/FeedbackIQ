@@ -1,6 +1,5 @@
 import React from 'react';
 import { X, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 
@@ -11,8 +10,8 @@ interface ChoosePathModalProps {
 
 
 export default function ChoosePathModal({ isOpen, onClose }: ChoosePathModalProps) {
-    if (!isOpen) return null;
     const router = useRouter();
+    if (!isOpen) return null;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">

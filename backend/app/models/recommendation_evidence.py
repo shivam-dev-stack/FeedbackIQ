@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, func, Index, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, func, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -54,6 +54,14 @@ class RecommendationEvidence(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "evidence_type IN ('supporting', 'contradicting', 'contextual')",
+            name="recommendation_evidence_evidence_type_check",
+        ),
+        CheckConstraint(
+            "relevance_score IS NULL OR (relevance_score >= 0 AND relevance_score <= 1)",
+            name="recommendation_evidence_relevance_score_check",
+        ),
         UniqueConstraint(
             "recommendation_id",
             "feedback_record_id",

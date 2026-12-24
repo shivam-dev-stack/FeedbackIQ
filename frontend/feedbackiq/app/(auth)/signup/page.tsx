@@ -1,47 +1,59 @@
 'use client';
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { register } from '@/lib/authApi';
+import { ApiError } from '@/lib/api/client';
 
 export default function SignUp() {
+    const router = useRouter();
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [organizationName, setOrganizationName] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Whitespace hatane ke liye trim lagaya
-    const isPasswordMismatch = confirmPassword && password.trim() !== confirmPassword.trim();
+    const isPasswordMismatch = Boolean(confirmPassword && password !== confirmPassword);
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        
-        // Agar password match nahi karta toh api call block karein
-        if (password.trim() !== confirmPassword.trim()) {
+
+        if (password !== confirmPassword) {
             setError('Passwords do not match.');
             return;
         }
 
-        setError(''); // Pehle ke errors ko clear karein
+        setError('');
+        setIsSubmitting(true);
 
         try {
+            const trimmedEmail = email.trim();
             const data = await register({
-                email,
+                email: trimmedEmail,
                 password,
-                organization_name: organizationName,
-                owner_name: fullName
+                organization_name: organizationName.trim(),
+                owner_name: fullName.trim(),
             });
 
-            if (data.status === '200' && data.success) {
-                window.location.href = '/dashboard';
+            if (data.success) {
+                if (data.requires_email_verification) {
+                    router.push(`/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
+                } else {
+                    router.push('/dashboard');
+                }
             } else {
-                console.error('Registration failed:', data);
                 setError(data.message || 'Registration failed. Please try again.');
             }
         } catch (err) {
-            console.error('Unexpected error:', err);
-            setError('An unexpected error occurred. Please try again later.');
+            if (err instanceof ApiError) {
+                setError(err.detail);
+            } else {
+                setError('An unexpected error occurred. Please try again later.');
+            }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -100,7 +112,8 @@ export default function SignUp() {
                             onChange={(e) => setPassword(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-purple-600"
                             required
-                            // Accessibility attribute add kiya
+                            minLength={8}
+                            maxLength={72}
                             aria-describedby={isPasswordMismatch ? "password-match-error" : undefined}
                         />
                     </div>
@@ -113,17 +126,18 @@ export default function SignUp() {
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-purple-600"
                             required
+                            minLength={8}
+                            maxLength={72}
                             aria-describedby={isPasswordMismatch ? "password-match-error" : undefined}
                         />
                     </div>
 
-                    {/* Cleaned up disabled logic */}
-                    <button 
-                        disabled={isPasswordMismatch || !fullName || !email || !organizationName || !password || !confirmPassword}
+                    <button
+                        disabled={isSubmitting || isPasswordMismatch || !fullName || !email || !organizationName || !password || !confirmPassword}
                         type="submit"
                         className="w-full py-3.5 rounded-xl bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md mt-2"
                     >
-                        Create account
+                        {isSubmitting ? 'Creating account...' : 'Create account'}
                     </button>
                 </form>
 

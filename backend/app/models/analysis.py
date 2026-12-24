@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -94,6 +94,14 @@ class AnalysisRun(Base):
     )
 
     __table_args__ = (
+        CheckConstraint(
+            "run_type IN ('document', 'project')",
+            name="analysis_runs_run_type_check",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'completed', 'partially_completed', 'failed', 'cancelled')",
+            name="analysis_runs_status_check",
+        ),
         Index("idx_analysis_runs_project_id", "project_id"),
         Index("idx_analysis_runs_document_id", "document_id"),
         Index("idx_analysis_runs_status", "status"),
