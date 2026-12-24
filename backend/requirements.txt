@@ -36,6 +36,7 @@ markdown-it-py==4.2.0
 MarkupSafe==3.0.3
 mdurl==0.1.2
 multidict==7.0.0
+openpyxl==3.1.5
 packaging==26.3
 pillow==12.3.0
 postgrest==2.31.0

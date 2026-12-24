@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -114,4 +115,10 @@ class Document(Base):
         ),
         Index("idx_documents_project_id", "project_id"),
         Index("idx_documents_uploaded_by", "uploaded_by"),
+        Index(
+            "idx_documents_project_checksum",
+            "project_id",
+            "checksum",
+            postgresql_where=text("checksum IS NOT NULL"),
+        ),
     )

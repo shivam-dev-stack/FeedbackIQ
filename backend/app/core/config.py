@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_MAX_AGE_SECONDS: int = 3600
     REFRESH_TOKEN_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30
 
+    STORAGE_BUCKET_IMPORTS: str = "feedback-imports"
+    MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MiB
+    MAX_IMPORT_ROWS: int = 10_000
+    MAX_BATCH_FEEDBACK_ITEMS: int = 1_000
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

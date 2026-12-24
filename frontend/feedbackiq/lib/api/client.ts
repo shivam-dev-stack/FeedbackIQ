@@ -164,7 +164,8 @@ export async function apiFetch<T = unknown>(
   const pathname = extractPathname(endpoint);
 
   const headers = new Headers(customHeaders);
-  if (!headers.has("Content-Type") && fetchOptions.body !== undefined) {
+  const isFormData = typeof FormData !== "undefined" && fetchOptions.body instanceof FormData;
+  if (!headers.has("Content-Type") && fetchOptions.body !== undefined && !isFormData) {
     headers.set("Content-Type", "application/json");
   }
   if (organizationId) {

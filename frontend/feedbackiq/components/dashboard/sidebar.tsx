@@ -9,9 +9,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Plus,
   Settings,
   Sparkles,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import { logout } from '@/lib/authApi';
@@ -21,6 +23,8 @@ import { useWorkspace } from './WorkspaceContext';
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/projects', label: 'Projects', icon: FolderKanban, exact: false },
+  { href: '/dashboard/feedback', label: 'Feedback', icon: MessageSquareText, exact: false },
+  { href: '/dashboard/imports', label: 'Imports', icon: UploadCloud, exact: false },
   { href: '/dashboard/settings', label: 'Team & Settings', icon: Settings, exact: false },
 ];
 
