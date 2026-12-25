@@ -21,11 +21,11 @@ export interface OrganizationMember {
 }
 
 export async function listOrganizations(): Promise<Organization[]> {
-  return apiFetch<Organization[]>("/organizations/", { method: "GET" });
+  return apiFetch<Organization[]>("/organizations", { method: "GET" });
 }
 
 export async function createOrganization(data: { name: string }): Promise<Organization> {
-  return apiFetch<Organization>("/organizations/", {
+  return apiFetch<Organization>("/organizations", {
     method: "POST",
     body: JSON.stringify(data),
   });

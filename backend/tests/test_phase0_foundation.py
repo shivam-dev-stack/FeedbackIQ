@@ -445,3 +445,19 @@ async def test_project_crud_and_cross_tenant_isolation():
     deleted = await delete_project(created_id, ctx=ctx, db=db)
     assert deleted["success"] is True
     db.delete.assert_awaited_once_with(proj_obj)
+
+
+def test_collection_routes_accept_with_and_without_trailing_slash_no_307():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    for path in ("/projects", "/projects/", "/organizations", "/organizations/"):
+        resp_get = client.get(path, follow_redirects=False)
+        assert resp_get.status_code != 307, f"GET {path} returned unexpected 307"
+        assert resp_get.status_code == 401
+
+        resp_post = client.post(path, json={"name": "Test"}, follow_redirects=False)
+        assert resp_post.status_code != 307, f"POST {path} returned unexpected 307"
+        assert resp_post.status_code in (401, 403)
+

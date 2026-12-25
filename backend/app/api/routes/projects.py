@@ -17,10 +17,17 @@ router = APIRouter(
 
 
 @router.post(
+    "",
+    response_model=ProjectResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_csrf)],
+)
+@router.post(
     "/",
     response_model=ProjectResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(verify_csrf)],
+    include_in_schema=False,
 )
 async def create_project(
     data: ProjectCreate,
@@ -37,7 +44,8 @@ async def create_project(
     return ProjectResponse.model_validate(project)
 
 
-@router.get("/", response_model=list[ProjectResponse])
+@router.get("", response_model=list[ProjectResponse])
+@router.get("/", response_model=list[ProjectResponse], include_in_schema=False)
 async def get_projects(
     ctx: ActiveTenantContext = Depends(require_org_roles(PROJECT_READ_ROLES)),
     db: AsyncSession = Depends(get_db),

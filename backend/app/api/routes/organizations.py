@@ -57,7 +57,8 @@ def _to_member_response(member, user, email: str | None) -> MemberResponse:
     )
 
 
-@router.get("/", response_model=list[OrganizationResponse])
+@router.get("", response_model=list[OrganizationResponse])
+@router.get("/", response_model=list[OrganizationResponse], include_in_schema=False)
 async def list_organizations(
     user: User = Depends(get_current_app_user),
     db: AsyncSession = Depends(get_db),
@@ -68,10 +69,17 @@ async def list_organizations(
 
 
 @router.post(
+    "",
+    response_model=OrganizationResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_csrf)],
+)
+@router.post(
     "/",
     response_model=OrganizationResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(verify_csrf)],
+    include_in_schema=False,
 )
 async def create_organization(
     data: OrganizationCreate,

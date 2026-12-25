@@ -8,7 +8,7 @@ export interface Project {
 }
 
 export async function listProjects(organizationId?: string): Promise<Project[]> {
-  return apiFetch<Project[]>("/projects/", {
+  return apiFetch<Project[]>("/projects", {
     method: "GET",
     organizationId,
   });
@@ -31,7 +31,7 @@ export async function createProject(
   },
   organizationId?: string
 ): Promise<Project> {
-  return apiFetch<Project>("/projects/", {
+  return apiFetch<Project>("/projects", {
     method: "POST",
     body: JSON.stringify(data),
     organizationId,

@@ -1,8 +1,8 @@
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from pydantic import field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 def _normalize_origin(url: str) -> str:
@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     SQL_ECHO: bool = False
 
     FRONTEND_URL: str = "http://localhost:3000"
-    CORS_ALLOWED_ORIGINS: list[str] = ["http://localhost:3000"]
+    CORS_ALLOWED_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
 
     COOKIE_SECURE: bool | None = None
     COOKIE_DOMAIN: str | None = None
