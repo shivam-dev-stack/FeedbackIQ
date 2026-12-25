@@ -4,6 +4,8 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # =========================
 # Python
@@ -14,6 +16,7 @@ __pycache__/
 
 # Virtual environments
 .venv/
+.venv*/
 venv/
 env/
 ENV/
@@ -22,8 +25,11 @@ ENV/
 # Testing / Coverage
 # =========================
 .pytest_cache/
+.hypothesis/
 .coverage
 .coverage.*
+coverage.xml
+pytest.xml
 htmlcov/
 .tox/
 .nox/

@@ -1,0 +1,71 @@
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# =========================
+# OS & System Files
+# =========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# =========================
+# IDE & Editors
+# =========================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# =========================
+# Logs & Temp Files
+# =========================
+*.log
+*.tmp
+*.bak
+tmp/
+
+# =========================
+# Docker Local Overrides
+# =========================
+docker-compose.override.yml
+
+# =========================
+# Python Safety Nets
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.venv*/
+venv/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# =========================
+# Node / Next.js Safety Nets
+# =========================
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# =========================
+# Local Databases
+# =========================
+*.sqlite
+*.sqlite3
+*.db
