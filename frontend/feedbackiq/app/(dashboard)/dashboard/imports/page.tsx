@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import {
   deleteDocument,
@@ -8,6 +9,7 @@ import {
   uploadDocument,
   type DocumentItem,
 } from '@/lib/feedbackApi';
+import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -23,47 +25,31 @@ export default function ImportsPage() {
   const { activeOrg, activeProject, activeRole, canManageProjects, isLoading } = useWorkspace();
   const canWrite = activeRole === 'owner' || activeRole === 'admin' || activeRole === 'analyst';
 
-  const [docs, setDocs] = useState<DocumentItem[]>([]);
-  const [loadingDocs, setLoadingDocs] = useState(false);
+  const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [docName, setDocName] = useState('');
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [reloadTick, setReloadTick] = useState(0);
   const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!activeOrg || !activeProject) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const items = await listDocuments(activeProject.id, activeOrg.organization_id);
-        if (!cancelled) setDocs(items);
-      } catch (err) {
-        if (!cancelled) {
-          setNotice({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Unable to load imports.',
-          });
-        }
-      } finally {
-        if (!cancelled) setLoadingDocs(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg, activeProject, reloadTick]);
+  const orgId = activeOrg?.organization_id ?? '';
+  const projectId = activeProject?.id ?? '';
 
-  // Auto-poll while any document import is queued or processing.
-  useEffect(() => {
-    const hasActiveJob = docs.some((d) =>
-      ['uploaded', 'queued', 'processing'].includes(d.latest_job?.status ?? d.status)
-    );
-    if (!hasActiveJob) return;
-    const timer = setInterval(() => setReloadTick((t) => t + 1), 3000);
-    return () => clearInterval(timer);
-  }, [docs]);
+  const docsQuery = useQuery({
+    queryKey: queryKeys.documents(orgId, projectId),
+    queryFn: () => listDocuments(projectId, orgId),
+    enabled: Boolean(orgId && projectId),
+    refetchInterval: (query) => {
+      const items = query.state.data;
+      const hasActiveJob = items?.some((d) =>
+        ['uploaded', 'queued', 'processing'].includes(d.latest_job?.status ?? d.status)
+      );
+      return hasActiveJob ? 3000 : false;
+    },
+  });
+
+  const docs = docsQuery.data ?? [];
+  const loadingDocs = docsQuery.isLoading;
 
   const handleUpload = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -79,7 +65,12 @@ export default function ImportsPage() {
       );
       setFile(null);
       setDocName('');
-      setReloadTick((t) => t + 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.documents(orgId, projectId) }),
+        queryClient.invalidateQueries({ queryKey: ['org', orgId, 'project', projectId, 'feedback'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+      ]);
       setNotice({
         type: 'success',
         text: res.duplicate_file
@@ -102,7 +93,12 @@ export default function ImportsPage() {
     setNotice(null);
     try {
       await deleteDocument(activeProject.id, doc.id, activeOrg.organization_id);
-      setReloadTick((t) => t + 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.documents(orgId, projectId) }),
+        queryClient.invalidateQueries({ queryKey: ['org', orgId, 'project', projectId, 'feedback'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+      ]);
       setNotice({ type: 'success', text: `Deleted "${doc.name}".` });
     } catch (err) {
       setNotice({
@@ -150,7 +146,7 @@ export default function ImportsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setReloadTick((t) => t + 1)}
+          onClick={() => void docsQuery.refetch()}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Refresh

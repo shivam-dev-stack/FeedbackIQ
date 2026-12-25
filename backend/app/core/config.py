@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_MAX_AGE_SECONDS: int = 3600
     REFRESH_TOKEN_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30
 
+    # Short-TTL auth verification caching & local JWKS verification
+    AUTH_JWKS_ENABLED: bool = True
+    AUTH_JWKS_CACHE_SECONDS: int = 300
+    AUTH_USER_CACHE_TTL_SECONDS: int = 60
+    AUTH_USER_CACHE_MAX_SIZE: int = 1024
+
     STORAGE_BUCKET_IMPORTS: str = "feedback-imports"
     MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MiB
     MAX_IMPORT_ROWS: int = 10_000

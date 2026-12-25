@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart3, Play, RefreshCw, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   getProjectAnalytics,
   listAnalysisRuns,
   triggerAnalysisRun,
-  type AnalysisRun,
-  type ProjectAnalytics,
 } from '@/lib/analyticsApi';
+import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 
 const DIRECTION_STYLE: Record<string, string> = {
@@ -22,45 +22,42 @@ export default function InsightsPage() {
   const { activeOrg, activeProject, activeRole, isLoading } = useWorkspace();
   const canRun = activeRole === 'owner' || activeRole === 'admin' || activeRole === 'analyst';
 
-  const [analytics, setAnalytics] = useState<ProjectAnalytics | null>(null);
-  const [runs, setRuns] = useState<AnalysisRun[]>([]);
+  const queryClient = useQueryClient();
   const [reprocess, setReprocess] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
   const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!activeOrg || !activeProject) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const [a, r] = await Promise.all([
-          getProjectAnalytics(activeProject.id, activeOrg.organization_id),
-          listAnalysisRuns(activeProject.id, activeOrg.organization_id),
-        ]);
-        if (cancelled) return;
-        setAnalytics(a);
-        setRuns(r);
-      } catch (err) {
-        if (!cancelled) {
-          setNotice({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Unable to load project insights.',
-          });
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg, activeProject, reloadTick]);
+  const orgId = activeOrg?.organization_id ?? '';
+  const projectId = activeProject?.id ?? '';
+  const hasContext = Boolean(orgId && projectId);
 
-  useEffect(() => {
-    const active = runs.some((r) => r.status === 'queued' || r.status === 'running');
-    if (!active) return;
-    const timer = setInterval(() => setReloadTick((t) => t + 1), 2500);
-    return () => clearInterval(timer);
-  }, [runs]);
+  const runsQuery = useQuery({
+    queryKey: queryKeys.analysisRuns(orgId, projectId),
+    queryFn: () => listAnalysisRuns(projectId, orgId),
+    enabled: hasContext,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.some((r) => r.status === 'queued' || r.status === 'running') ? 2500 : false;
+    },
+  });
+
+  const analyticsQuery = useQuery({
+    queryKey: queryKeys.projectAnalytics(orgId, projectId),
+    queryFn: () => getProjectAnalytics(projectId, orgId),
+    enabled: hasContext,
+    refetchInterval: () => {
+      const data = runsQuery.data;
+      return data?.some((r) => r.status === 'queued' || r.status === 'running') ? 2500 : false;
+    },
+  });
+
+  const analytics = analyticsQuery.data ?? null;
+
+  const handleRefresh = () => {
+    if (!hasContext) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.analysisRuns(orgId, projectId) });
+  };
 
   const handleRunAnalysis = async () => {
     if (!activeOrg || !activeProject || !canRun) return;
@@ -70,7 +67,11 @@ export default function InsightsPage() {
       await triggerAnalysisRun(activeProject.id, activeOrg.organization_id, {
         reprocess_existing: reprocess,
       });
-      setReloadTick((t) => t + 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.analysisRuns(orgId, projectId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+      ]);
       setNotice({ type: 'success', text: 'Analysis run queued.' });
     } catch (err) {
       setNotice({
@@ -124,7 +125,7 @@ export default function InsightsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => setReloadTick((t) => t + 1)}
+            onClick={handleRefresh}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh

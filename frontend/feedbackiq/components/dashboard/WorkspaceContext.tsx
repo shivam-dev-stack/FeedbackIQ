@@ -9,9 +9,11 @@ import React, {
   useState,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMe, type MembershipSummary, type MeResponse, type OrgRole } from '@/lib/authApi';
 import { listProjects, type Project } from '@/lib/projectApi';
 import { ApiError, registerAuthFailureHandler } from '@/lib/api/client';
+import { queryKeys } from '@/lib/queryKeys';
 
 const ACTIVE_ORG_STORAGE_KEY = 'fiq_active_org_id';
 const ACTIVE_PROJECT_STORAGE_KEY = 'fiq_active_project_id';
@@ -61,168 +63,142 @@ function safeStorageSet(key: string, value: string | null): void {
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [user, setUser] = useState<MeResponse | null>(null);
-  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isProjectsLoading, setIsProjectsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
-  const loadProjectsForOrg = useCallback(async (orgId: string) => {
-    setIsProjectsLoading(true);
-    try {
-      const items = await listProjects(orgId);
-      setProjects(items);
-      const storedProjectId = safeStorageGet(ACTIVE_PROJECT_STORAGE_KEY);
-      const validStored = items.find((p) => p.id === storedProjectId);
-      const nextProjectId = validStored?.id ?? items[0]?.id ?? null;
-      setActiveProjectId(nextProjectId);
-      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, nextProjectId);
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        setProjects([]);
-        setActiveProjectId(null);
-      } else {
-        setError(err instanceof Error ? err.message : 'Unable to load projects.');
-      }
-    } finally {
-      setIsProjectsLoading(false);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() =>
+    safeStorageGet(ACTIVE_ORG_STORAGE_KEY)
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() =>
+    safeStorageGet(ACTIVE_PROJECT_STORAGE_KEY)
+  );
+
+  useEffect(() => {
+    return registerAuthFailureHandler(() => {
+      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, null);
+      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
+      queryClient.clear();
+      router.replace('/signin');
+    });
+  }, [queryClient, router]);
+
+  const meQuery = useQuery({
+    queryKey: queryKeys.me,
+    queryFn: getMe,
+    staleTime: 60 * 1000,
+  });
+
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && (meQuery.error.status === 401 || meQuery.error.status === 403)) {
+      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, null);
+      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
+      queryClient.clear();
+      router.replace('/signin');
     }
+  }, [meQuery.error, queryClient, router]);
+
+  const user = meQuery.data ?? null;
+  const memberships = useMemo(() => user?.memberships ?? [], [user]);
+
+  const activeOrg = useMemo(() => {
+    if (memberships.length === 0) return null;
+    return memberships.find((m) => m.organization_id === selectedOrgId) ?? memberships[0];
+  }, [memberships, selectedOrgId]);
+
+  const activeOrgId = activeOrg?.organization_id ?? null;
+
+  useEffect(() => {
+    if (activeOrgId) {
+      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, activeOrgId);
+    }
+  }, [activeOrgId]);
+
+  const projectsQuery = useQuery({
+    queryKey: queryKeys.projects(activeOrgId ?? ''),
+    queryFn: () => listProjects(activeOrgId!),
+    enabled: Boolean(activeOrgId),
+    staleTime: 30 * 1000,
+  });
+
+  const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
+
+  const activeProject = useMemo(() => {
+    if (projects.length === 0) return null;
+    return projects.find((p) => p.id === selectedProjectId) ?? projects[0];
+  }, [projects, selectedProjectId]);
+
+  useEffect(() => {
+    if (activeProject) {
+      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, activeProject.id);
+    } else if (projectsQuery.isSuccess) {
+      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
+    }
+  }, [activeProject, projectsQuery.isSuccess]);
+
+  const setActiveOrg = useCallback(
+    (orgId: string) => {
+      if (!memberships.some((m) => m.organization_id === orgId)) return;
+      setSelectedOrgId(orgId);
+      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, orgId);
+      setSelectedProjectId(null);
+      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
+    },
+    [memberships]
+  );
+
+  const setActiveProject = useCallback((projectId: string | null) => {
+    setSelectedProjectId(projectId);
+    safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, projectId);
   }, []);
 
   const refreshWorkspace = useCallback(
     async (preferredOrgId?: string) => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const me = await getMe();
-        setUser(me);
-
-        const storedOrgId = preferredOrgId ?? safeStorageGet(ACTIVE_ORG_STORAGE_KEY);
-        const matchedOrg = me.memberships.find((m) => m.organization_id === storedOrgId);
-        const nextOrgId = matchedOrg?.organization_id ?? me.memberships[0]?.organization_id ?? null;
-
-        setActiveOrgId(nextOrgId);
-        safeStorageSet(ACTIVE_ORG_STORAGE_KEY, nextOrgId);
-
-        if (nextOrgId) {
-          await loadProjectsForOrg(nextOrgId);
-        } else {
-          setProjects([]);
-          setActiveProjectId(null);
-        }
-      } catch (err) {
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          safeStorageSet(ACTIVE_ORG_STORAGE_KEY, null);
-          safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
-          router.replace('/signin');
-          return;
-        }
-        setError(err instanceof Error ? err.message : 'Unable to load workspace.');
-      } finally {
-        setIsLoading(false);
+      if (preferredOrgId) {
+        setSelectedOrgId(preferredOrgId);
+        safeStorageSet(ACTIVE_ORG_STORAGE_KEY, preferredOrgId);
+      }
+      const me = await queryClient.fetchQuery({
+        queryKey: queryKeys.me,
+        queryFn: getMe,
+        staleTime: 0,
+      });
+      const targetOrgId =
+        preferredOrgId ??
+        selectedOrgId ??
+        me.memberships[0]?.organization_id ??
+        null;
+      if (targetOrgId) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.projects(targetOrgId) });
       }
     },
-    [loadProjectsForOrg, router]
+    [queryClient, selectedOrgId]
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    const unregister = registerAuthFailureHandler(() => {
-      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, null);
-      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
-      router.replace('/signin');
-    });
-
-    (async () => {
-      try {
-        const me = await getMe();
-        if (cancelled) return;
-        setUser(me);
-
-        const storedOrgId = safeStorageGet(ACTIVE_ORG_STORAGE_KEY);
-        const matchedOrg = me.memberships.find((m) => m.organization_id === storedOrgId);
-        const nextOrgId = matchedOrg?.organization_id ?? me.memberships[0]?.organization_id ?? null;
-
-        setActiveOrgId(nextOrgId);
-        safeStorageSet(ACTIVE_ORG_STORAGE_KEY, nextOrgId);
-
-        if (nextOrgId) {
-          const items = await listProjects(nextOrgId);
-          if (cancelled) return;
-          setProjects(items);
-          const storedProjectId = safeStorageGet(ACTIVE_PROJECT_STORAGE_KEY);
-          const validStored = items.find((p) => p.id === storedProjectId);
-          const nextProjectId = validStored?.id ?? items[0]?.id ?? null;
-          setActiveProjectId(nextProjectId);
-          safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, nextProjectId);
-        } else {
-          setProjects([]);
-          setActiveProjectId(null);
-        }
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          safeStorageSet(ACTIVE_ORG_STORAGE_KEY, null);
-          safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
-          router.replace('/signin');
-          return;
-        }
-        setError(err instanceof Error ? err.message : 'Unable to load workspace.');
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      unregister();
-    };
-  }, [router]);
-
-  const setActiveOrg = useCallback(
-    (orgId: string) => {
-      if (!user?.memberships.some((m) => m.organization_id === orgId)) return;
-      setActiveOrgId(orgId);
-      safeStorageSet(ACTIVE_ORG_STORAGE_KEY, orgId);
-      setActiveProjectId(null);
-      safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, null);
-      void loadProjectsForOrg(orgId);
-    },
-    [loadProjectsForOrg, user]
-  );
-
-  const setActiveProject = useCallback((projectId: string | null) => {
-    setActiveProjectId(projectId);
-    safeStorageSet(ACTIVE_PROJECT_STORAGE_KEY, projectId);
-  }, []);
 
   const refreshProjects = useCallback(
     async (orgId?: string) => {
       const targetOrgId = orgId ?? activeOrgId;
       if (!targetOrgId) return;
-      await loadProjectsForOrg(targetOrgId);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.projects(targetOrgId) });
     },
-    [activeOrgId, loadProjectsForOrg]
+    [activeOrgId, queryClient]
   );
 
-  const memberships = useMemo(() => user?.memberships ?? [], [user]);
-  const activeOrg = useMemo(
-    () => memberships.find((m) => m.organization_id === activeOrgId) ?? null,
-    [memberships, activeOrgId]
-  );
   const activeRole = activeOrg?.role ?? null;
-  const activeProject = useMemo(
-    () => projects.find((p) => p.id === activeProjectId) ?? null,
-    [projects, activeProjectId]
-  );
-
   const canManageProjects = activeRole === 'owner' || activeRole === 'admin';
   const canManageOrg = activeRole === 'owner' || activeRole === 'admin';
   const canManageMembers = activeRole === 'owner' || activeRole === 'admin';
+
+  const error =
+    (meQuery.error && !(meQuery.error instanceof ApiError && (meQuery.error.status === 401 || meQuery.error.status === 403))
+      ? meQuery.error instanceof Error
+        ? meQuery.error.message
+        : 'Unable to load workspace.'
+      : null) ||
+    (projectsQuery.error &&
+    !(projectsQuery.error instanceof ApiError && (projectsQuery.error.status === 401 || projectsQuery.error.status === 403))
+      ? projectsQuery.error instanceof Error
+        ? projectsQuery.error.message
+        : 'Unable to load projects.'
+      : null);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -232,8 +208,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       activeRole,
       projects,
       activeProject,
-      isLoading,
-      isProjectsLoading,
+      isLoading: meQuery.isLoading,
+      isProjectsLoading: projectsQuery.isLoading,
       error,
       canManageProjects,
       canManageOrg,
@@ -250,8 +226,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       activeRole,
       projects,
       activeProject,
-      isLoading,
-      isProjectsLoading,
+      meQuery.isLoading,
+      projectsQuery.isLoading,
       error,
       canManageProjects,
       canManageOrg,

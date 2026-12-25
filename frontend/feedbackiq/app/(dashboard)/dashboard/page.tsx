@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
   Building2,
@@ -10,10 +10,8 @@ import {
   MessageSquareText,
   Plus,
 } from 'lucide-react';
-import {
-  getOrganizationAnalytics,
-  type OrganizationAnalytics,
-} from '@/lib/analyticsApi';
+import { getOrganizationAnalytics } from '@/lib/analyticsApi';
+import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 
 export default function Dashboard() {
@@ -26,30 +24,18 @@ export default function Dashboard() {
     canManageProjects,
   } = useWorkspace();
 
-  const [orgAnalytics, setOrgAnalytics] = useState<OrganizationAnalytics | null>(null);
-  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const analyticsQuery = useQuery({
+    queryKey: queryKeys.orgAnalytics(activeOrg?.organization_id ?? ''),
+    queryFn: () => getOrganizationAnalytics(activeOrg!.organization_id),
+    enabled: Boolean(activeOrg?.organization_id),
+  });
 
-  useEffect(() => {
-    if (!activeOrg) return;
-    let cancelled = false;
-    getOrganizationAnalytics(activeOrg.organization_id)
-      .then((data) => {
-        if (!cancelled) {
-          setOrgAnalytics(data);
-          setAnalyticsError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setAnalyticsError(
-            err instanceof Error ? err.message : 'Unable to load organization analytics.'
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg]);
+  const orgAnalytics = analyticsQuery.data ?? null;
+  const analyticsError = analyticsQuery.error
+    ? analyticsQuery.error instanceof Error
+      ? analyticsQuery.error.message
+      : 'Unable to load organization analytics.'
+    : null;
 
   if (isLoading) {
     return (

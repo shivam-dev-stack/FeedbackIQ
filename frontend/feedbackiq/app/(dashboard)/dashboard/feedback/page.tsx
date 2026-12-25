@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useState, type FormEvent } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,23 +15,19 @@ import {
   deleteFeedback,
   listFeedback,
   submitManualFeedback,
-  type FeedbackItem,
   type FeedbackSourceType,
 } from '@/lib/feedbackApi';
+import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 
 export default function FeedbackPage() {
   const { activeOrg, activeProject, activeRole, canManageProjects, isLoading } = useWorkspace();
   const canWrite = activeRole === 'owner' || activeRole === 'admin' || activeRole === 'analyst';
 
-  const [items, setItems] = useState<FeedbackItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState('');
   const [sourceType, setSourceType] = useState<FeedbackSourceType | ''>('');
-  const [reloadTick, setReloadTick] = useState(0);
-  const [loadingList, setLoadingList] = useState(false);
 
   const [text, setText] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -40,36 +37,31 @@ export default function FeedbackPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!activeOrg || !activeProject) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await listFeedback(activeProject.id, activeOrg.organization_id, {
-          page,
-          pageSize: 20,
-          search,
-          sourceType,
-        });
-        if (cancelled) return;
-        setItems(res.items);
-        setTotal(res.total);
-        setTotalPages(res.total_pages);
-      } catch (err) {
-        if (!cancelled) {
-          setNotice({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Unable to load feedback.',
-          });
-        }
-      } finally {
-        if (!cancelled) setLoadingList(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg, activeProject, page, search, sourceType, reloadTick]);
+  const orgId = activeOrg?.organization_id ?? '';
+  const projectId = activeProject?.id ?? '';
+
+  const feedbackQuery = useQuery({
+    queryKey: queryKeys.feedback(orgId, projectId, {
+      page,
+      pageSize: 20,
+      search,
+      sourceType,
+    }),
+    queryFn: () =>
+      listFeedback(projectId, orgId, {
+        page,
+        pageSize: 20,
+        search,
+        sourceType,
+      }),
+    enabled: Boolean(orgId && projectId),
+    placeholderData: keepPreviousData,
+  });
+
+  const items = feedbackQuery.data?.items ?? [];
+  const total = feedbackQuery.data?.total ?? 0;
+  const totalPages = feedbackQuery.data?.total_pages ?? 1;
+  const loadingList = feedbackQuery.isLoading;
 
   const handleManualSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -89,7 +81,11 @@ export default function FeedbackPage() {
       setRating('');
       setExternalId('');
       setPage(1);
-      setReloadTick((t) => t + 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['org', orgId, 'project', projectId, 'feedback'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+      ]);
       setNotice({
         type: 'success',
         text: res.duplicate
@@ -112,7 +108,11 @@ export default function FeedbackPage() {
     setNotice(null);
     try {
       await deleteFeedback(activeProject.id, id, activeOrg.organization_id);
-      setReloadTick((t) => t + 1);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['org', orgId, 'project', projectId, 'feedback'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+      ]);
       setNotice({ type: 'success', text: 'Feedback record deleted.' });
     } catch (err) {
       setNotice({

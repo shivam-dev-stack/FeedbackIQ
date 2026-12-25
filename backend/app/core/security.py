@@ -6,7 +6,9 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
 
+from app.core.auth_cache import auth_token_cache
 from app.core.config import settings
 from app.core.supabase import create_anon_client
 
@@ -177,6 +179,24 @@ def get_access_token(
 def get_current_user(
     token: str = Depends(get_access_token),
 ):
+    cached = auth_token_cache.get(token)
+    if cached is not None:
+        return cached
+
+    try:
+        jwks_user = auth_token_cache.verify_via_jwks(token)
+        if jwks_user is not None:
+            return jwks_user
+    except jwt.PyJWTError:
+        logger.warning("JWKS token verification failed", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+    except Exception:
+        # Network/JWKS endpoint hiccup: fall back to Supabase Auth API.
+        logger.warning("JWKS lookup unavailable; falling back to Auth API", exc_info=True)
+
     try:
         client = create_anon_client()
         response = client.auth.get_user(token)
@@ -193,6 +213,7 @@ def get_current_user(
                 detail="Please verify your email address before accessing this resource",
             )
 
+        auth_token_cache.set(token, response.user)
         return response.user
 
     except HTTPException:

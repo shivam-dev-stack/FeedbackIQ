@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Building2,
@@ -35,6 +36,7 @@ const navItems = [
 export default function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const {
     user,
     memberships,
@@ -57,9 +59,11 @@ export default function DashboardSidebar() {
     setIsLoggingOut(true);
     try {
       await logout();
+      queryClient.clear();
       router.replace('/signin');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        queryClient.clear();
         router.replace('/signin');
         return;
       }

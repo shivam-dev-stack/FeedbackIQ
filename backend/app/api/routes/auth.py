@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth_cache import auth_token_cache
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import make_rate_limit_dependency
@@ -241,6 +242,7 @@ async def login(data: LoginRequest, response: Response):
         refresh_token=auth_response.session.refresh_token,
         expires_in=getattr(auth_response.session, "expires_in", None),
     )
+    auth_token_cache.set(auth_response.session.access_token, auth_response.user)
 
     return {
         "success": True,
@@ -287,12 +289,15 @@ async def refresh_session(request: Request, response: Response):
             detail="Please verify your email address before signing in.",
         )
 
+    old_access_token = request.cookies.get(settings.ACCESS_TOKEN_COOKIE_NAME)
+    auth_token_cache.invalidate(old_access_token)
     set_auth_cookies(
         response=response,
         access_token=auth_response.session.access_token,
         refresh_token=auth_response.session.refresh_token,
         expires_in=getattr(auth_response.session, "expires_in", None),
     )
+    auth_token_cache.set(auth_response.session.access_token, auth_response.user)
 
     return {
         "success": True,
@@ -338,6 +343,7 @@ async def logout(
         refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
 
         if access_token:
+            auth_token_cache.invalidate(access_token)
             revoked = _revoke_token_server_side(access_token)
 
         # If the access token is missing or already expired, exchange the refresh token to obtain

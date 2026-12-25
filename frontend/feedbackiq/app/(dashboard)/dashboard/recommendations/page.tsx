@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lightbulb, RefreshCw, ShieldAlert } from 'lucide-react';
 import {
   getRecommendationDetail,
   listRecommendations,
   updateRecommendationStatus,
-  type RecommendationItem,
   type RecommendationPriority,
   type RecommendationStatus,
 } from '@/lib/analyticsApi';
+import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 
 const PRIORITY_BADGE: Record<string, string> = {
@@ -29,72 +30,45 @@ export default function RecommendationsPage() {
   const { activeOrg, activeProject, activeRole, isLoading } = useWorkspace();
   const canUpdate = activeRole === 'owner' || activeRole === 'admin' || activeRole === 'analyst';
 
-  const [items, setItems] = useState<RecommendationItem[]>([]);
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<RecommendationStatus | ''>('');
   const [priorityFilter, setPriorityFilter] = useState<RecommendationPriority | ''>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<RecommendationItem | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
   const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (!activeOrg || !activeProject) return;
-    let cancelled = false;
-    listRecommendations(activeProject.id, activeOrg.organization_id, {
-      status: statusFilter,
-      priority: priorityFilter,
-    })
-      .then((rows) => {
-        if (!cancelled) {
-          setItems(rows);
-          if (rows.length > 0 && !rows.some((r) => r.id === selectedId)) {
-            setSelectedId(rows[0].id);
-          } else if (rows.length === 0) {
-            setSelectedId(null);
-            setDetail(null);
-          }
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setNotice({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Unable to load recommendations.',
-          });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg, activeProject, statusFilter, priorityFilter, reloadTick, selectedId]);
+  const orgId = activeOrg?.organization_id ?? '';
+  const projectId = activeProject?.id ?? '';
+  const hasContext = Boolean(orgId && projectId);
 
-  useEffect(() => {
-    if (!activeOrg || !activeProject || !selectedId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const d = await getRecommendationDetail(
-          activeProject.id,
-          selectedId,
-          activeOrg.organization_id
-        );
-        if (!cancelled) setDetail(d);
-      } catch (err) {
-        if (!cancelled) {
-          setNotice({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Unable to load supporting evidence.',
-          });
-        }
-      } finally {
-        if (!cancelled) setDetailLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrg, activeProject, selectedId]);
+  const listQueryKey = queryKeys.recommendations(orgId, projectId, {
+    status: statusFilter,
+    priority: priorityFilter,
+  });
+
+  const listQuery = useQuery({
+    queryKey: listQueryKey,
+    queryFn: () =>
+      listRecommendations(projectId, orgId, {
+        status: statusFilter,
+        priority: priorityFilter,
+      }),
+    enabled: hasContext,
+  });
+
+  const items = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const effectiveSelectedId = useMemo(() => {
+    if (items.length === 0) return null;
+    return items.some((r) => r.id === selectedId) ? selectedId : items[0].id;
+  }, [items, selectedId]);
+
+  const detailQuery = useQuery({
+    queryKey: queryKeys.recommendationDetail(orgId, projectId, effectiveSelectedId ?? ''),
+    queryFn: () => getRecommendationDetail(projectId, effectiveSelectedId!, orgId),
+    enabled: hasContext && Boolean(effectiveSelectedId),
+  });
+
+  const detail = detailQuery.data ?? null;
+  const detailLoading = detailQuery.isLoading || detailQuery.isFetching;
 
   const handleStatusChange = async (recId: string, nextStatus: RecommendationStatus) => {
     if (!activeOrg || !activeProject || !canUpdate) return;
@@ -106,10 +80,15 @@ export default function RecommendationsPage() {
         nextStatus,
         activeOrg.organization_id
       );
-      setItems((prev) => prev.map((r) => (r.id === recId ? { ...r, status: updated.status } : r)));
-      if (detail?.id === recId) {
-        setDetail((prev) => (prev ? { ...prev, status: updated.status } : prev));
-      }
+      queryClient.setQueryData(
+        queryKeys.recommendationDetail(orgId, projectId, recId),
+        (prev: typeof detail) => (prev ? { ...prev, status: updated.status } : prev)
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listQueryKey }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orgAnalytics(orgId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projectAnalytics(orgId, projectId) }),
+      ]);
       setNotice({ type: 'success', text: `Recommendation marked as ${nextStatus}.` });
     } catch (err) {
       setNotice({
@@ -183,7 +162,7 @@ export default function RecommendationsPage() {
           </select>
           <button
             type="button"
-            onClick={() => setReloadTick((t) => t + 1)}
+            onClick={() => void listQuery.refetch()}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -217,13 +196,12 @@ export default function RecommendationsPage() {
           {/* Recommendation List */}
           <div className="space-y-3 lg:col-span-5">
             {items.map((rec) => {
-              const active = rec.id === selectedId;
+              const active = rec.id === effectiveSelectedId;
               return (
                 <button
                   key={rec.id}
                   type="button"
                   onClick={() => {
-                    setDetailLoading(true);
                     setSelectedId(rec.id);
                   }}
                   className={`w-full rounded-xl border p-4 text-left transition ${
