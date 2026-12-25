@@ -1,274 +1,199 @@
-# FeedbackIQ 🧠
+# FeedbackIQ
 
-> AI-powered customer feedback intelligence platform.
+> AI-powered customer feedback intelligence SaaS platform.
 
-FeedbackIQ helps organizations collect, analyze, and understand customer feedback using AI-powered insights.
+FeedbackIQ helps multi-tenant teams collect unstructured customer feedback, analyze sentiment/topics/trends with a privacy-first AI pipeline, and act on **evidence-backed recommendations** traced directly to immutable customer feedback records.
 
-🚧 **Status:** In active development — building in public.
-
-## ✨ Current Progress
-
-* [x] Landing page
-* [x] Authentication flow
-* [x] Initial system architecture
-* [ ] Organization & member management
-* [ ] Project management
-* [ ] Feedback ingestion
-* [ ] AI analysis pipeline
-* [ ] Insights dashboard
-
-## 🏗️ Architecture
-
-FeedbackIQ is designed around an organization-centric architecture, where organizations manage projects, feedback sources, analysis runs, and AI-generated insights.
-
-```text
-Organization
-│
-├── Organization Members
-│   └── Users / Roles
-│
-└── Projects
-    │
-    ├── Feedback Sources
-    │   ├── Manual
-    │   ├── CSV / Excel
-    │   └── API
-    │
-    ├── Feedback Records
-    │
-    ├── Analysis Runs
-    │   ├── Batch
-    │   └── Real-time
-    │
-    └── Analysis Results
-        ├── Sentiment
-        ├── Topics
-        ├── Statistics
-        └── Suggestions
-```
-
-## 🔄 Product Workflow
-
-```text
-Organization
-      ↓
-Project
-      ↓
-Feedback Sources
-      ↓
-Feedback Records
-      ↓
-Analysis Run
-      ↓
-AI Processing
-      ↓
-Analysis Results
-      ↓
-Insights Dashboard
-```
-
-## 🎯 Planned Features
-
-### 📥 Feedback Collection
-
-* Manual feedback entry
-* CSV / Excel imports
-* API-based feedback ingestion
-* Centralized feedback management
-
-### 🧠 AI-Powered Analysis
-
-* Sentiment analysis
-* Topic extraction
-* Feedback categorization
-* Statistical insights
-* AI-generated suggestions
-
-### 📊 Analytics Dashboard
-
-* Sentiment distribution
-* Recurring customer concerns
-* Topic trends
-* Feedback statistics
-* Actionable business insights
-
-### 🏢 Organization Management
-
-* Multi-organization support
-* Organization members
-* Role-based access control
-* Project-based feedback management
-
-## 🛠️ Tech Stack
-
-> The stack is evolving as development progresses.
-
-* **Frontend:** Next.js / React
-* **Backend:** To be finalized
-* **Database:** To be finalized
-* **AI / ML:** Python, LLMs, NLP
-* **Development:** GitHub, Docker (planned)
-
-## 🗺️ Roadmap
-
-* [x] Landing page
-* [x] Authentication
-* [x] Database configuration
-* [ ] Organization & project management
-* [ ] Manual feedback collection
-* [ ] CSV / Excel ingestion
-* [ ] First batch analysis pipeline
-* [ ] Sentiment & topic analysis
-* [ ] Insights dashboard
-* [ ] API integrations
-* [ ] Real-time analysis
-* [ ] Production deployment
-
-## 🚀 Build in Public
-
-I'm building FeedbackIQ in public, sharing the development journey, architectural decisions, technical challenges, and lessons learned while creating an AI-powered SaaS product.
-
-Follow the journey and watch the product evolve.
-
-## 📌 Project Status
-
-FeedbackIQ is currently under active development. Features, architecture, and technology choices may evolve based on validation and implementation requirements.
+**Status:** Phases 0–5 implemented & verified against development Supabase.
 
 ---
 
-**Built with curiosity, code, and AI.**
+## Progress
 
-## 🚀 Local Development Setup
+- [x] **Phase 0 — Foundation Stabilization:** HttpOnly cookie auth + double-submit CSRF + Origin validation, email verification enforcement, registration enumeration protection, single-flight refresh mutex, Next.js same-origin `/api/*` proxy, Alembic baseline & security hardening migrations (`alembic_version` RLS, `anon` default-privilege revocation, `updated_at` triggers).
+- [x] **Phase 1 — Multi-Tenant Core:** Organizations, memberships, RBAC (`owner`, `admin`, `analyst`, `viewer`), PostgreSQL RLS policies, repository/service layers, `/me` multi-membership context, org/project switchers, Team & Settings UI.
+- [x] **Phase 2 — Feedback Ingestion:** Standalone manual & batch API ingestion, CSV/XLSX upload to private Supabase Storage (`feedback-imports`), checksum & `content_hash` deduplication, raw feedback immutability trigger, background `document_import_jobs` processor, Feedback & Imports UI.
+- [x] **Phase 3 — AI Intelligence Engine:** Independent `app/ai/` package with replaceable provider interfaces, per-org AI data-processing policy (`allow_external_ai=false` by default), local deterministic NLP + optional `google-genai` (Gemini) adapter, normalization, language detection, PII redaction, prompt-injection defense, sentiment/emotions/aspects, topics, `pgvector` embeddings, cosine clustering, trend detection, caching/reprocessing, and zero-evidence-guarded recommendations.
+- [x] **Phase 4 — Analytics & Recommendations:** Organization & project analytics APIs, real DB-backed Overview & Insights dashboards, recommendation status workflow, Evidence Explorer joining exact supporting/contradicting feedback records, and AI Data-Processing Policy settings UI.
+- [x] **Phase 5 — Production Hardening:** Structured JSON logging & `X-Request-ID` tracing, centralized exception handlers, optional Sentry DSN hook, configurable sliding-window rate limiting, audit logs, data retention policy & purge, formula-neutralized CSV/JSON exports, slug-confirmed organization deletion, Web Locks cross-tab refresh coordination, Dockerfiles, `docker-compose.yml`, and GitHub Actions CI.
 
-Follow these steps to set up FeedbackIQ on your local machine.
+---
+
+## Tech Stack
+
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, `lucide-react`
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2 (async via `asyncpg`), Pydantic 2, Alembic (`psycopg`), `openpyxl`, `supabase-py`, `google-genai` (optional external provider)
+- **Database & Infra:** Supabase PostgreSQL (`pgvector 0.8.2`), PostgreSQL Row Level Security (RLS), Supabase Auth, private Supabase Storage
+
+---
+
+## Architecture Overview
+
+FeedbackIQ follows a **modular monolithic** architecture with strict tenant isolation at both the FastAPI authorization layer and the PostgreSQL RLS layer.
+
+```text
+Browser (http://localhost:3000)
+   │  First-party HttpOnly cookies + X-CSRF-Token + X-Organization-Id
+   ▼
+Next.js App Router (/api/:path* rewrite proxy)
+   │
+   ▼
+FastAPI Backend (backend/app/)
+   ├── core/          config, database, security (cookies/CSRF/Origin), permissions, storage, supabase
+   ├── dependencies/  auth & tenant context resolution, require_org_roles(...)
+   ├── repositories/  user, organization, project, document, feedback, ai, analytics
+   ├── services/      organization, project, document, feedback, file_parser, import_worker, analysis, analytics
+   ├── ai/            standalone 12-stage pipeline (providers: local + optional Gemini)
+   └── api/routes/    auth, users (/me), organizations, projects, documents, feedback, ai, analytics
+   │
+   ▼
+Supabase PostgreSQL (+ pgvector + RLS) & Private Storage (feedback-imports)
+```
+
+### AI Analysis Pipeline (12 Modular, Idempotent Stages)
+
+1. Text normalization
+2. Language detection
+3. PII detection & redaction (`[REDACTED_EMAIL]`, `[REDACTED_PHONE]`, `[REDACTED_SECRET]`, etc.)
+4. Prompt-injection detection & XML delimiting
+5. Sentiment & emotion analysis
+6. Aspect-based sentiment analysis
+7. Topic extraction
+8. Semantic embedding generation (cached by record + provider + model; synced to `pgvector`)
+9. Cosine-similarity semantic clustering
+10. Time-window statistical trend detection (`rising`, `falling`, `stable`, `new`)
+11. Executive insight generation (clearly distinguished as *model-generated*)
+12. Evidence-backed recommendations (grounded confidence & factual observed counts — **never** emits a recommendation without supporting evidence)
+
+External AI providers (e.g., Gemini) are **never** called unless an organization's `organization_ai_policies` row explicitly sets `allow_external_ai = true`, includes the provider in `allowed_providers`, and `GEMINI_API_KEY` is configured.
+
+---
+
+## Local Development Setup
 
 ### Prerequisites
 
-Make sure you have the following installed:
+- Miniconda / Conda (Python 3.12)
+- Node.js 20+ & npm
+- A Supabase project (PostgreSQL with `pgvector`, Auth, Storage)
 
-- Python 3.11+ (use the version specified by the project, if different)
-- Git
-- A Supabase account and project
-- A code editor such as VS Code
-
-### 1. Fork and Clone the Repository
-
-Fork the repository on GitHub, then clone your fork:
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/FeedbackIQ.git
 cd FeedbackIQ
 ```
 
-If you have direct repository access, you can clone the original repository instead.
-
-### 2. Create a Virtual Environment
-
-**Windows (PowerShell):**
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
+### 2. Backend Environment (Miniconda)
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+conda create -n feedbackiq python=3.12 -y
+conda activate feedbackiq
+python -m pip install -r backend/requirements.txt
 ```
 
-### 3. Install Dependencies
-
-Install the project's dependencies using its existing dependency manager.
-
-For a project with `requirements.txt`:
+For running tests:
 
 ```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install pytest pytest-asyncio
 ```
 
-If the repository uses `pyproject.toml` or another dependency manager, follow the corresponding project instructions instead.
+### 3. Configure Environment Variables
 
-### 4. Configure Environment Variables
-
-Create a local `.env` file using the repository's `.env.example`, if available:
+Copy the backend example file and fill in your development credentials:
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env
 ```
 
-On Windows PowerShell, you can use:
+Required backend variables:
 
-```powershell
-Copy-Item .env.example .env
-```
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (`postgresql+asyncpg://...`) |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Supabase anon/publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role/secret key (server-side only) |
 
-Configure the required values using your own development credentials.
+Common optional backend variables:
 
-Typical configuration may include:
+| Variable | Default | Description |
+|---|---|---|
+| `ENVIRONMENT` | `development` | `development`, `staging`, `production`, or `test` |
+| `SQL_ECHO` | `false` | SQLAlchemy query logging (blocked in `production`) |
+| `FRONTEND_URL` | `http://localhost:3000` | Allowed origin & email verification redirect base |
+| `CORS_ALLOWED_ORIGINS` | `["http://localhost:3000"]` | CSV or JSON list of allowed browser origins |
+| `REFRESH_TOKEN_COOKIE_PATH` | `/api/auth` | Cookie scope matching the Next.js `/api` proxy |
+| `GEMINI_API_KEY` | unset | Optional external AI key (also requires per-org opt-in) |
 
-- Supabase project URL
-- Supabase authentication key
-- PostgreSQL connection URL
-- AI provider API key, if required by the current implementation
+Frontend variables (`frontend/feedbackiq/.env.local`):
 
-Use the exact variable names defined in the project's settings and configuration files.
+| Variable | Default | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_BASE_PATH` | `/api` | Same-origin browser proxy prefix |
+| `BACKEND_API_URL` | `http://127.0.0.1:8000` | Server-side FastAPI destination for Next.js rewrites |
 
-**Important:** Never commit `.env` files, API keys, passwords, or other secrets.
+**Never commit `.env` files or API keys.**
 
-### 5. Configure the Database
+### 4. Supabase Dashboard Configuration
 
-1. Create or use a development project in Supabase.
-2. Configure the database connection using the project's expected environment variables.
-3. Apply the database migrations using the project's documented migration workflow.
+1. **Authentication → Providers → Email:** Enable **Confirm email**.
+2. **Authentication → URL Configuration:** Set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/verify-email` to **Redirect URLs**.
 
-If Alembic is configured and the migration environment is ready, the command may be:
+### 5. Run Database Migrations
 
 ```bash
+cd backend
+alembic current
 alembic upgrade head
 ```
 
-Do not run migrations against a production database when setting up local development.
+Current head revision: **`20261224_0006`** (`124a86f0e9e8` → `20261224_0001` → `20261224_0002` → `20261224_0003` → `20261224_0004` → `20261224_0005` → `20261224_0006`).
 
-### 6. Start the Backend
+### 6. Start Backend & Frontend
 
-Run the FastAPI application using the module path configured in the repository.
-
-For example, if the application instance is `app` inside `app.main`:
+Backend:
 
 ```bash
+cd backend
 uvicorn app.main:app --reload
 ```
 
-Replace the module path if the project uses a different entry point.
+API docs: `http://127.0.0.1:8000/docs`
 
-### 7. Verify the Setup
-
-Open the local API documentation:
-
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
-
-If the project includes a health endpoint, use it to verify that the application and database connection are working.
-
-### 8. Start Contributing
-
-1. Review the open GitHub issues.
-2. Comment on the issue you want to work on.
-3. Create a feature branch.
-4. Implement and test your changes.
-5. Open a pull request referencing the relevant issue.
+Frontend (separate terminal):
 
 ```bash
-git checkout -b feature/your-feature
-git add .
-git commit -m "feat: describe your change"
-git push origin feature/your-feature
+cd frontend/feedbackiq
+npm install
+npm run dev
 ```
 
-Keep pull requests focused and never include credentials or unrelated changes.
+App: `http://localhost:3000`
 
+### 7. Verification Commands
+
+Backend tests:
+
+```bash
+cd backend
+pytest -v
+```
+
+Frontend typecheck & lint:
+
+```bash
+cd frontend/feedbackiq
+npx next typegen && npx tsc --noEmit && npm run lint
+```
+
+---
+
+## Contributing
+
+1. Create a feature branch (`git checkout -b feature/your-feature`).
+2. Add or update Alembic migrations for any schema change.
+3. Run `pytest`, `npx tsc --noEmit`, and `npm run lint` before opening a pull request.
+4. Never commit secrets, `.env` files, or mock metrics into production views.
 
 #BuildInPublic #AI #SaaS #Fullstack

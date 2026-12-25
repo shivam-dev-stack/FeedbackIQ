@@ -1,8 +1,23 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, Plus, Trash2, UserPlus } from 'lucide-react';
+import { Building2, History, Plus, ShieldAlert, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import type { OrgRole } from '@/lib/authApi';
+import {
+  getAIPolicy,
+  updateAIPolicy,
+  type AIPolicy,
+  type AllowedAIProvider,
+} from '@/lib/analyticsApi';
+import {
+  applyRetentionPolicy,
+  deleteOrganization,
+  getRetentionPolicy,
+  listAuditLogs,
+  updateRetentionPolicy,
+  type AuditLogEntry,
+  type RetentionPolicy,
+} from '@/lib/governanceApi';
 import {
   addOrganizationMember,
   createOrganization,
@@ -35,6 +50,11 @@ export default function SettingsPage() {
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<OrgRole>('viewer');
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [aiPolicy, setAiPolicy] = useState<AIPolicy | null>(null);
+  const [retention, setRetention] = useState<RetentionPolicy | null>(null);
+  const [retentionDaysInput, setRetentionDaysInput] = useState('');
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [deleteSlugInput, setDeleteSlugInput] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null
   );
@@ -74,10 +94,141 @@ export default function SettingsPage() {
           });
         }
       });
+    getAIPolicy(activeOrg.organization_id)
+      .then((policy) => {
+        if (!cancelled) setAiPolicy(policy);
+      })
+      .catch(() => {
+        if (!cancelled) setAiPolicy(null);
+      });
+    getRetentionPolicy(activeOrg.organization_id)
+      .then((rp) => {
+        if (!cancelled) {
+          setRetention(rp);
+          setRetentionDaysInput(
+            rp.feedback_retention_days ? String(rp.feedback_retention_days) : ''
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRetention(null);
+      });
+    if (canManageOrg) {
+      listAuditLogs(activeOrg.organization_id, 20)
+        .then((logs) => {
+          if (!cancelled) setAuditLogs(logs);
+        })
+        .catch(() => {
+          if (!cancelled) setAuditLogs([]);
+        });
+    }
     return () => {
       cancelled = true;
     };
-  }, [activeOrg]);
+  }, [activeOrg, canManageOrg]);
+
+  const handleSaveRetention = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!activeOrg || !canManageOrg) return;
+    setBusyAction('retention');
+    setFeedback(null);
+    try {
+      const days = retentionDaysInput.trim() ? Number(retentionDaysInput) : null;
+      const updated = await updateRetentionPolicy(activeOrg.organization_id, {
+        feedback_retention_days: days,
+      });
+      setRetention(updated);
+      setFeedback({ type: 'success', text: 'Retention policy saved.' });
+      const logs = await listAuditLogs(activeOrg.organization_id, 20);
+      setAuditLogs(logs);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to save retention policy.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleApplyRetention = async () => {
+    if (!activeOrg || activeRole !== 'owner') return;
+    setBusyAction('retention-apply');
+    setFeedback(null);
+    try {
+      const res = await applyRetentionPolicy(activeOrg.organization_id);
+      setFeedback({
+        type: 'success',
+        text: `Retention applied: ${res.deleted_feedback_count} expired feedback record(s) removed.`,
+      });
+      const logs = await listAuditLogs(activeOrg.organization_id, 20);
+      setAuditLogs(logs);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to apply retention policy.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteOrg = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!activeOrg || activeRole !== 'owner') return;
+    setBusyAction('delete-org');
+    setFeedback(null);
+    try {
+      await deleteOrganization(activeOrg.organization_id, deleteSlugInput.trim());
+      setDeleteSlugInput('');
+      await refreshWorkspace();
+      setFeedback({ type: 'success', text: 'Organization permanently deleted.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to delete organization.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePolicySave = async (
+    patch: Partial<
+      Pick<
+        AIPolicy,
+        'allow_external_ai' | 'allowed_providers' | 'redact_pii_before_external' | 'retain_raw_output'
+      >
+    >
+  ) => {
+    if (!activeOrg || !canManageOrg || !aiPolicy) return;
+    setBusyAction('ai-policy');
+    setFeedback(null);
+    try {
+      const updated = await updateAIPolicy(activeOrg.organization_id, patch);
+      setAiPolicy(updated);
+      setFeedback({ type: 'success', text: 'AI data-processing policy saved.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to update AI policy.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const toggleProvider = (provider: AllowedAIProvider) => {
+    if (!aiPolicy) return;
+    const current = new Set(aiPolicy.allowed_providers);
+    if (current.has(provider)) {
+      if (current.size === 1) return;
+      current.delete(provider);
+    } else {
+      current.add(provider);
+    }
+    void handlePolicySave({ allowed_providers: Array.from(current) });
+  };
 
   const assignableRoles = activeRole === 'owner' ? ALL_ASSIGNABLE : ADMIN_ASSIGNABLE;
 
@@ -429,6 +580,205 @@ export default function SettingsPage() {
           </div>
         )}
       </section>
+
+      {/* AI Data-Processing Policy */}
+      {activeOrg && aiPolicy && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-indigo-600" />
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">AI data-processing policy</h2>
+              <p className="text-xs text-slate-500">
+                Customer feedback is processed strictly locally unless external AI is explicitly
+                enabled below.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 text-sm">
+            <label className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3">
+              <div>
+                <p className="font-medium text-slate-900">Allow external AI providers</p>
+                <p className="text-xs text-slate-500">
+                  Off by default. Enables sending feedback text to allowed external LLM APIs when
+                  configured.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={aiPolicy.allow_external_ai}
+                disabled={!canManageOrg || busyAction === 'ai-policy'}
+                onChange={(e) => void handlePolicySave({ allow_external_ai: e.target.checked })}
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+
+            <label className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3">
+              <div>
+                <p className="font-medium text-slate-900">Redact PII before external calls</p>
+                <p className="text-xs text-slate-500">
+                  Replaces emails, phone numbers, API keys, SSNs, and IPs prior to external
+                  processing.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={aiPolicy.redact_pii_before_external}
+                disabled={!canManageOrg || busyAction === 'ai-policy'}
+                onChange={(e) =>
+                  void handlePolicySave({ redact_pii_before_external: e.target.checked })
+                }
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="mb-2 font-medium text-slate-900">Allowed AI providers</p>
+              <div className="flex flex-wrap gap-4">
+                {(['local', 'gemini'] as AllowedAIProvider[]).map((provider) => (
+                  <label key={provider} className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={aiPolicy.allowed_providers.includes(provider)}
+                      disabled={!canManageOrg || busyAction === 'ai-policy'}
+                      onChange={() => toggleProvider(provider)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                    />
+                    <span className="uppercase">{provider}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Data Retention Policy */}
+      {activeOrg && retention && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Data retention policy</h2>
+              <p className="text-xs text-slate-500">
+                Leave blank to retain feedback indefinitely. Only owners can execute retention
+                purges.
+              </p>
+            </div>
+          </div>
+          <form onSubmit={handleSaveRetention} className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Feedback retention (days)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={3650}
+                disabled={!canManageOrg}
+                value={retentionDaysInput}
+                onChange={(e) => setRetentionDaysInput(e.target.value)}
+                placeholder="e.g. 365"
+                className="w-44 rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50"
+              />
+            </div>
+            {canManageOrg && (
+              <button
+                type="submit"
+                disabled={busyAction === 'retention'}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {busyAction === 'retention' ? 'Saving...' : 'Save policy'}
+              </button>
+            )}
+            {activeRole === 'owner' && retention.feedback_retention_days && (
+              <button
+                type="button"
+                disabled={busyAction === 'retention-apply'}
+                onClick={() => void handleApplyRetention()}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+              >
+                Apply purge now
+              </button>
+            )}
+          </form>
+        </section>
+      )}
+
+      {/* Audit Logs */}
+      {activeOrg && canManageOrg && (
+        <section className="rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
+            <History className="h-4 w-4 text-indigo-600" />
+            <h2 className="text-sm font-semibold text-slate-900">Audit logs</h2>
+          </div>
+          {auditLogs.length === 0 ? (
+            <p className="p-6 text-xs text-slate-500">No governance events recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-100 bg-slate-50 font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2.5">Action</th>
+                    <th className="px-5 py-2.5">Resource</th>
+                    <th className="px-5 py-2.5">Request ID</th>
+                    <th className="px-5 py-2.5">Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="px-5 py-2.5 font-mono text-slate-800">{log.action}</td>
+                      <td className="px-5 py-2.5 text-slate-600">{log.resource_type}</td>
+                      <td className="px-5 py-2.5 font-mono text-slate-500">
+                        {log.request_id || '—'}
+                      </td>
+                      <td className="px-5 py-2.5 text-slate-500">
+                        {new Date(log.created_at).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Danger Zone: Delete Organization */}
+      {activeOrg && activeRole === 'owner' && (
+        <section className="rounded-xl border border-rose-200 bg-rose-50/40 p-5">
+          <div className="mb-3 flex items-center gap-2 text-rose-800">
+            <ShieldAlert className="h-4 w-4" />
+            <h2 className="text-sm font-semibold">Danger zone — Delete organization</h2>
+          </div>
+          <p className="mb-3 text-xs text-rose-700">
+            Permanently deletes all projects, feedback, documents, analyses, and storage files for{' '}
+            <strong>{activeOrg.organization_name}</strong>. Type{' '}
+            <code className="rounded bg-rose-100 px-1 py-0.5">{activeOrg.organization_slug}</code>{' '}
+            to confirm.
+          </p>
+          <form onSubmit={handleDeleteOrg} className="flex flex-wrap items-center gap-3">
+            <input
+              type="text"
+              required
+              value={deleteSlugInput}
+              onChange={(e) => setDeleteSlugInput(e.target.value)}
+              placeholder={activeOrg.organization_slug}
+              className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={
+                busyAction === 'delete-org' ||
+                deleteSlugInput.trim() !== activeOrg.organization_slug
+              }
+              className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              {busyAction === 'delete-org' ? 'Deleting...' : 'Delete permanently'}
+            </button>
+          </form>
+        </section>
+      )}
     </main>
   );
 }

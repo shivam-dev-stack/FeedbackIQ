@@ -16,6 +16,7 @@ from app.models.ai_intelligence import (
     FeedbackCluster,
     TrendSnapshot,
 )
+from app.models.governance import AuditLog, OrganizationRetentionPolicy
 
 __all__ = [
     "Organization",
@@ -34,4 +35,6 @@ __all__ = [
     "FeedbackEmbedding",
     "FeedbackCluster",
     "TrendSnapshot",
+    "AuditLog",
+    "OrganizationRetentionPolicy",
 ]

@@ -51,6 +51,15 @@ class Settings(BaseSettings):
     AI_PROMPT_VERSION: str = "v1"
     LOCAL_EMBEDDING_DIMENSIONS: int = 64
 
+    # Production hardening & observability
+    LOG_LEVEL: str = "INFO"
+    SENTRY_DSN: str | None = None
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_AUTH_REQUESTS: int = 20
+    RATE_LIMIT_AUTH_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_ANALYSIS_REQUESTS: int = 10
+    RATE_LIMIT_ANALYSIS_WINDOW_SECONDS: int = 60
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

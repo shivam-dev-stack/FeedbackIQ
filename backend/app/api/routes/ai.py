@@ -10,6 +10,8 @@ from app.core.permissions import (
     ORG_UPDATE_ROLES,
     PROJECT_READ_ROLES,
 )
+from app.core.config import settings
+from app.core.rate_limit import make_rate_limit_dependency
 from app.core.security import verify_csrf
 from app.dependencies.auth import (
     ActiveTenantContext,
@@ -87,11 +89,18 @@ async def update_ai_policy(
     )
 
 
+analysis_rate_limit = make_rate_limit_dependency(
+    "analysis",
+    settings.RATE_LIMIT_ANALYSIS_REQUESTS,
+    settings.RATE_LIMIT_ANALYSIS_WINDOW_SECONDS,
+)
+
+
 @router.post(
     "/projects/{project_id}/analysis-runs",
     response_model=AnalysisRunResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(verify_csrf)],
+    dependencies=[Depends(verify_csrf), Depends(analysis_rate_limit)],
 )
 async def trigger_analysis_run(
     project_id: UUID,

@@ -125,6 +125,21 @@ function extractErrorMessage(data: unknown, fallbackStatus: number): string {
   return `Request failed with status ${fallbackStatus}`;
 }
 
+async function executeRefreshRequest(baseUrl: string): Promise<boolean> {
+  const refreshHeaders = new Headers();
+  const refreshCsrf = readCookie(CSRF_COOKIE_NAME);
+  if (refreshCsrf) {
+    refreshHeaders.set(CSRF_HEADER_NAME, refreshCsrf);
+  }
+
+  const refreshResponse = await fetch(`${baseUrl}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: refreshHeaders,
+  });
+  return refreshResponse.ok;
+}
+
 function performSingleFlightRefresh(baseUrl: string): Promise<boolean> {
   if (inFlightRefresh !== null) {
     return inFlightRefresh;
@@ -132,18 +147,12 @@ function performSingleFlightRefresh(baseUrl: string): Promise<boolean> {
 
   inFlightRefresh = (async () => {
     try {
-      const refreshHeaders = new Headers();
-      const refreshCsrf = readCookie(CSRF_COOKIE_NAME);
-      if (refreshCsrf) {
-        refreshHeaders.set(CSRF_HEADER_NAME, refreshCsrf);
+      // Coordinate across browser tabs when the Web Locks API is available.
+      const nav = typeof navigator !== "undefined" ? navigator : undefined;
+      if (nav?.locks?.request) {
+        return await nav.locks.request("fiq-auth-refresh", () => executeRefreshRequest(baseUrl));
       }
-
-      const refreshResponse = await fetch(`${baseUrl}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: refreshHeaders,
-      });
-      return refreshResponse.ok;
+      return await executeRefreshRequest(baseUrl);
     } catch {
       return false;
     } finally {

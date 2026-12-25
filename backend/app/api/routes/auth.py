@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import make_rate_limit_dependency
 from app.core.security import (
     clear_auth_cookies,
     set_auth_cookies,
@@ -88,7 +89,18 @@ async def get_csrf_token(request: Request, response: Response):
     return {"csrf_token": token}
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
+auth_rate_limit = make_rate_limit_dependency(
+    "auth",
+    settings.RATE_LIMIT_AUTH_REQUESTS,
+    settings.RATE_LIMIT_AUTH_WINDOW_SECONDS,
+)
+
+
+@router.post(
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(auth_rate_limit)],
+)
 async def register(
     data: RegisterRequest,
     db: AsyncSession = Depends(get_db),
@@ -186,7 +198,7 @@ def _cleanup_orphaned_auth_user(auth_user_id: str) -> None:
         )
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(auth_rate_limit)])
 async def login(data: LoginRequest, response: Response):
     auth_client = create_anon_client()
 
@@ -288,7 +300,7 @@ async def refresh_session(request: Request, response: Response):
     }
 
 
-@router.post("/resend-verification")
+@router.post("/resend-verification", dependencies=[Depends(auth_rate_limit)])
 async def resend_verification(data: ResendVerificationRequest):
     verification_redirect = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email"
     auth_client = create_anon_client()

@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useEffect, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, MessageSquareText, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  MessageSquareText,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import {
   deleteFeedback,
   listFeedback,
@@ -116,6 +124,36 @@ export default function FeedbackPage() {
     }
   };
 
+  const handleExport = async (format: 'csv' | 'json') => {
+    if (!activeOrg || !activeProject) return;
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(activeProject.id)}/feedback-export?format=${format}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'X-Organization-Id': activeOrg.organization_id },
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`Export failed (status ${response.status})`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `feedback-${activeProject.id}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to export feedback.',
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
@@ -140,14 +178,32 @@ export default function FeedbackPage() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-5 py-8 sm:px-8">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-          {activeProject.name}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Feedback</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Browse imported, manual, and API feedback records. Raw feedback text is immutable.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            {activeProject.name}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Feedback</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Browse imported, manual, and API feedback records. Raw feedback text is immutable.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleExport('csv')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" /> CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExport('json')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" /> JSON
+          </button>
+        </div>
       </header>
 
       {notice && (

@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BarChart3,
   Building2,
   FolderKanban,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Menu,
   MessageSquareText,
@@ -22,9 +24,11 @@ import { useWorkspace } from './WorkspaceContext';
 
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
-  { href: '/dashboard/projects', label: 'Projects', icon: FolderKanban, exact: false },
+  { href: '/dashboard/insights', label: 'Insights', icon: BarChart3, exact: false },
+  { href: '/dashboard/recommendations', label: 'Recommendations', icon: Lightbulb, exact: false },
   { href: '/dashboard/feedback', label: 'Feedback', icon: MessageSquareText, exact: false },
   { href: '/dashboard/imports', label: 'Imports', icon: UploadCloud, exact: false },
+  { href: '/dashboard/projects', label: 'Projects', icon: FolderKanban, exact: false },
   { href: '/dashboard/settings', label: 'Team & Settings', icon: Settings, exact: false },
 ];
 
