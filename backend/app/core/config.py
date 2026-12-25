@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     AUTH_USER_CACHE_TTL_SECONDS: int = 60
     AUTH_USER_CACHE_MAX_SIZE: int = 1024
 
+    # Billing, plans & Razorpay integration (gracefully disabled until keys are configured)
+    RAZORPAY_KEY_ID: str | None = None
+    RAZORPAY_KEY_SECRET: str | None = None
+    RAZORPAY_WEBHOOK_SECRET: str | None = None
+    DEFAULT_BILLING_CURRENCY: Literal["INR", "USD"] = "INR"
+    AI_CREDITS_PER_EXTERNAL_RECORD: int = 1
+
     STORAGE_BUCKET_IMPORTS: str = "feedback-imports"
     MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MiB
     MAX_IMPORT_ROWS: int = 10_000

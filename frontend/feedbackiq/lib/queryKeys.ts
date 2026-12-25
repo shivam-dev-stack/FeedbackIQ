@@ -51,4 +51,7 @@ export const queryKeys = {
   aiPolicy: (orgId: string) => ['org', orgId, 'ai-policy'] as const,
   retentionPolicy: (orgId: string) => ['org', orgId, 'retention-policy'] as const,
   auditLogs: (orgId: string) => ['org', orgId, 'audit-logs'] as const,
+  plans: ['plans'] as const,
+  billing: (orgId: string) => ['org', orgId, 'billing'] as const,
+  creditLedger: (orgId: string) => ['org', orgId, 'billing', 'ledger'] as const,
 };

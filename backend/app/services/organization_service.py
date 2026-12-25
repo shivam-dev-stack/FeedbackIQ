@@ -17,6 +17,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.repositories.organization_repository import OrganizationRepository
 from app.repositories.user_repository import UserRepository
+from app.services.billing_service import BillingService
 
 MAX_SLUG_ATTEMPTS = 5
 
@@ -145,6 +146,8 @@ class OrganizationService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="User is already a member of this organization",
             )
+
+        await BillingService(self.db).check_member_quota(organization_id)
 
         try:
             member = await self.org_repo.add_member(

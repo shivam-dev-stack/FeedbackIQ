@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Building2,
+  CreditCard,
   FolderKanban,
   LayoutDashboard,
   Lightbulb,
@@ -30,6 +31,7 @@ const navItems = [
   { href: '/dashboard/feedback', label: 'Feedback', icon: MessageSquareText, exact: false },
   { href: '/dashboard/imports', label: 'Imports', icon: UploadCloud, exact: false },
   { href: '/dashboard/projects', label: 'Projects', icon: FolderKanban, exact: false },
+  { href: '/dashboard/billing', label: 'Billing & Usage', icon: CreditCard, exact: false },
   { href: '/dashboard/settings', label: 'Team & Settings', icon: Settings, exact: false },
 ];
 

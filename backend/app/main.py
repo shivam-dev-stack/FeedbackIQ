@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.api.routes import (
     ai,
     analytics,
+    billing,
     documents,
     feedback,
     governance,
@@ -41,7 +42,7 @@ if settings.SENTRY_DSN:
 
 app = FastAPI(
     title="FeedbackIQ API",
-    version="0.5.0",
+    version="0.6.0",
 )
 
 register_exception_handlers(app)
@@ -94,6 +95,7 @@ app.include_router(feedback.router)
 app.include_router(ai.router)
 app.include_router(analytics.router)
 app.include_router(governance.router)
+app.include_router(billing.router)
 
 
 @app.get("/health")

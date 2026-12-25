@@ -66,6 +66,12 @@ class AnalysisRun(Base):
     cache_misses: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    credits_charged: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    total_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
     total_records: Mapped[int] = mapped_column(
         Integer,

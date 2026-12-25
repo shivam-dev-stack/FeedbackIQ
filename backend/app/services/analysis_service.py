@@ -32,6 +32,7 @@ from app.models.project_analysis_summary import ProjectAnalysisSummary
 from app.models.recommendation import Recommendation
 from app.models.recommendation_evidence import RecommendationEvidence
 from app.repositories.ai_repository import AIRepository
+from app.services.billing_service import BillingService
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,18 @@ class AnalysisService:
             return
 
         policy = await self.get_effective_policy(project.organization_id)
-        providers = build_provider_bundle(policy, prefer_external=prefer_external)
+        billing = BillingService(self.db)
+        effective_prefer_external = prefer_external
+        if prefer_external and policy.allow_external_ai:
+            allowed_by_plan, reason = await billing.can_use_external_ai(project.organization_id)
+            if not allowed_by_plan:
+                logger.info(
+                    "Falling back to local NLP for org %s: %s",
+                    project.organization_id,
+                    reason,
+                )
+                effective_prefer_external = False
+        providers = build_provider_bundle(policy, prefer_external=effective_prefer_external)
 
         run.status = "running"
         run.started_at = datetime.now(timezone.utc)
@@ -366,10 +378,21 @@ class AnalysisService:
                         )
                     )
 
+            credits_charged = 0
+            if providers.external_ai_used and output.cache_misses > 0:
+                credits_charged = await billing.charge_external_ai_credits(
+                    organization_id=project.organization_id,
+                    analysis_run_id=run.id,
+                    uncached_records=output.cache_misses,
+                    provider=providers.extraction.provider_name,
+                    model_name=providers.extraction.model_name,
+                )
+
             run.processed_records = len(output.analyses)
             run.failed_records = 0
             run.cache_hits = output.cache_hits
             run.cache_misses = output.cache_misses
+            run.credits_charged = credits_charged
             run.status = "completed"
             run.completed_at = datetime.now(timezone.utc)
             await self.db.commit()

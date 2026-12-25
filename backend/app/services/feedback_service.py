@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.feedback import FeedbackRecord
 from app.repositories.feedback_repository import FeedbackRepository
 from app.schemas.ingestion import FeedbackCreate
+from app.services.billing_service import BillingService
 from app.services.file_parser import compute_feedback_content_hash
 
 
@@ -46,6 +47,8 @@ class FeedbackService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Duplicate feedback record already exists in this project",
             )
+
+        await BillingService(self.db).check_feedback_monthly_quota(organization_id, incoming_count=1)
 
         record = FeedbackRecord(
             organization_id=organization_id,
@@ -131,6 +134,9 @@ class FeedbackService:
             )
 
         if new_records:
+            await BillingService(self.db).check_feedback_monthly_quota(
+                organization_id, incoming_count=len(new_records)
+            )
             await self.repo.add_many(new_records)
             await self.db.commit()
             for record in new_records:

@@ -17,6 +17,12 @@ from app.models.ai_intelligence import (
     TrendSnapshot,
 )
 from app.models.governance import AuditLog, OrganizationRetentionPolicy
+from app.models.billing import (
+    Plan,
+    OrganizationSubscription,
+    CreditLedgerEntry,
+    BillingWebhookEvent,
+)
 
 __all__ = [
     "Organization",
@@ -37,4 +43,8 @@ __all__ = [
     "TrendSnapshot",
     "AuditLog",
     "OrganizationRetentionPolicy",
+    "Plan",
+    "OrganizationSubscription",
+    "CreditLedgerEntry",
+    "BillingWebhookEvent",
 ]

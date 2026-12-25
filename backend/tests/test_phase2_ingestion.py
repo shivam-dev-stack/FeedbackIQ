@@ -131,12 +131,14 @@ async def test_feedback_batch_deduplicates_intra_batch_and_existing():
         FeedbackCreate(feedback_text="Brand new insight"),
         FeedbackCreate(feedback_text="  brand   new insight "),  # duplicate in batch
     ]
-    created, skipped = await svc.create_batch(
-        organization_id=org_id,
-        project_id=proj_id,
-        created_by=user_id,
-        items=items,
-    )
+    from unittest.mock import patch as _patch
+    with _patch("app.services.feedback_service.BillingService.check_feedback_monthly_quota", new=AsyncMock()):
+        created, skipped = await svc.create_batch(
+            organization_id=org_id,
+            project_id=proj_id,
+            created_by=user_id,
+            items=items,
+        )
     assert len(created) == 1
     assert skipped == 2
     svc.repo.add_many.assert_awaited_once()

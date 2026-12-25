@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project
 from app.repositories.project_repository import ProjectRepository
+from app.services.billing_service import BillingService
 
 
 class ProjectService:
@@ -18,7 +19,11 @@ class ProjectService:
         created_by: UUID,
         name: str,
         description: str | None,
+        *,
+        enforce_quota: bool = True,
     ) -> Project:
+        if enforce_quota:
+            await BillingService(self.db).check_project_quota(organization_id)
         project = await self.repo.create(
             organization_id=organization_id,
             name=name,

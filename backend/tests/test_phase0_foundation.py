@@ -411,7 +411,9 @@ async def test_project_crud_and_cross_tenant_isolation():
         obj.id = created_id
 
     db.refresh = _refresh
-    created = await create_project(ProjectCreate(name="Alpha", description="Initial"), ctx=ctx, db=db)
+    from unittest.mock import patch as _patch
+    with _patch("app.services.project_service.BillingService.check_project_quota", new=AsyncMock()):
+        created = await create_project(ProjectCreate(name="Alpha", description="Initial"), ctx=ctx, db=db)
     assert created.id == created_id
     assert created.organization_id == org_id
     assert created.name == "Alpha"

@@ -1,58 +1,118 @@
-const plans = [
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Sparkles } from 'lucide-react';
+import {
+  formatPlanPrice,
+  listPlans,
+  type BillingCurrency,
+  type PlanItem,
+} from '@/lib/billingApi';
+import { queryKeys } from '@/lib/queryKeys';
+
+const FALLBACK_PLANS: PlanItem[] = [
   {
+    code: 'free',
+    name: 'Free',
+    description: 'Explore FeedbackIQ with local deterministic NLP analysis and core dashboards.',
+    price_usd_cents: 0,
+    price_inr_paise: 0,
+    billing_interval: 'month',
+    max_projects: 1,
+    max_members: 2,
+    max_feedback_per_month: 250,
+    monthly_ai_credits: 0,
+    allow_external_ai: false,
+    features: [
+      '1 project',
+      'Up to 2 team members',
+      '250 feedback records / month',
+      'Local NLP sentiment & topic analysis',
+      'CSV & JSON export',
+    ],
+    sort_order: 0,
+  },
+  {
+    code: 'starter',
     name: 'Starter',
-    price: '$19',
-    description: 'For early-stage teams collecting customer feedback at scale.',
-    cta: 'Start free trial',
-    featured: false,
+    description: 'For early-stage teams collecting customer feedback and running AI insights.',
+    price_usd_cents: 1900,
+    price_inr_paise: 159900,
+    billing_interval: 'month',
+    max_projects: 5,
+    max_members: 5,
+    max_feedback_per_month: 2500,
+    monthly_ai_credits: 1500,
+    allow_external_ai: true,
     features: [
       'Up to 5 projects',
-      'Unlimited survey responses',
-      'Basic analytics dashboard',
-      'Email summaries',
-      'Slack alerts',
+      'Up to 5 team members',
+      '2,500 feedback records / month',
+      '1,500 external AI credits / month',
+      'Unlimited local NLP analysis',
+      'CSV/XLSX imports & evidence explorer',
     ],
+    sort_order: 1,
   },
   {
+    code: 'growth',
     name: 'Growth',
-    price: '$49',
-    description: 'Built for product teams that want faster insight and better alignment.',
-    cta: 'Choose Growth',
-    featured: true,
-    badge: 'Most popular',
+    description: 'Built for product teams turning recurring feedback into prioritized decisions.',
+    price_usd_cents: 4900,
+    price_inr_paise: 399900,
+    billing_interval: 'month',
+    max_projects: null,
+    max_members: 15,
+    max_feedback_per_month: 25000,
+    monthly_ai_credits: 10000,
+    allow_external_ai: true,
     features: [
-      'Everything in Starter',
       'Unlimited projects',
-      'Advanced segmentation',
-      'Custom reporting',
-      'Priority support',
+      'Up to 15 team members',
+      '25,000 feedback records / month',
+      '10,000 external AI credits / month',
+      'Unlimited local NLP analysis',
+      'Audit logs & retention controls',
     ],
+    sort_order: 2,
   },
   {
+    code: 'scale',
     name: 'Scale',
-    price: '$99',
-    description: 'For businesses that need deeper analysis and enterprise-grade workflows.',
-    cta: 'Talk to sales',
-    featured: false,
+    description: 'For growing organizations with high feedback volume and multi-team governance.',
+    price_usd_cents: 9900,
+    price_inr_paise: 799900,
+    billing_interval: 'month',
+    max_projects: null,
+    max_members: null,
+    max_feedback_per_month: 100000,
+    monthly_ai_credits: 35000,
+    allow_external_ai: true,
     features: [
-      'Everything in Growth',
-      'SSO & role-based access',
-      'Custom integrations',
-      'Volume-based API',
-      'Dedicated onboarding',
+      'Unlimited projects',
+      'Unlimited team members',
+      '100,000 feedback records / month',
+      '35,000 external AI credits / month',
+      'Unlimited local NLP analysis',
+      'Priority support & governance controls',
     ],
+    sort_order: 3,
   },
-];
-
-const comparisons = [
-  'Unlimited feedback collection',
-  'AI sentiment & theme analysis',
-  'Team collaboration & comments',
-  'Custom dashboards & exports',
-  'Automation & integrations',
 ];
 
 export default function PricingPage() {
+  const [currency, setCurrency] = useState<BillingCurrency>('INR');
+
+  const plansQuery = useQuery({
+    queryKey: queryKeys.plans,
+    queryFn: listPlans,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const plans = plansQuery.data && plansQuery.data.length > 0 ? plansQuery.data : FALLBACK_PLANS;
+
   return (
     <main className="min-h-screen bg-slate-950 text-slate-50">
       <section className="relative overflow-hidden">
@@ -60,8 +120,9 @@ export default function PricingPage() {
 
         <div className="relative mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-12">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="mb-6 inline-flex items-center rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-sm font-medium text-sky-200">
-              Simple pricing for teams of every size
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-sm font-medium text-sky-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              Simple plans with transparent AI credit allocation
             </div>
 
             <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -69,131 +130,93 @@ export default function PricingPage() {
             </h1>
 
             <p className="mt-6 text-lg text-slate-300 sm:text-xl">
-              FeedbackIQ helps you collect, understand, and act on customer sentiment with AI-powered insights, dashboards, and workflow automation.
+              Local deterministic NLP analysis is always free. Monthly AI credits are only consumed when you opt in to external AI (Gemini) analysis on uncached records.
             </p>
 
-            <div className="mt-10 flex items-center justify-center gap-4">
-              <div className="rounded-full border border-slate-700 bg-slate-900/80 px-4 py-2 text-sm text-slate-200">
-                No credit card required
-              </div>
-              <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">
-                14-day free trial
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-16 grid gap-8 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <div
-                key={plan.name}
-                className={[
-                  'relative rounded-3xl border p-8 shadow-2xl shadow-slate-950/30 transition-all duration-200',
-                  plan.featured
-                    ? 'border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/30'
-                    : 'border-slate-800 bg-slate-900/70',
-                ].join(' ')}
-              >
-                {plan.featured && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 rounded-full bg-sky-400 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-950">
-                    {plan.badge}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-2xl font-semibold text-white">{plan.name}</h2>
-                  {plan.featured && (
-                    <span className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-sky-200">
-                      Recommended
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-6 flex items-end gap-2">
-                  <span className="text-4xl font-bold text-white">{plan.price}</span>
-                  <span className="pb-1 text-slate-400">/month</span>
-                </div>
-
-                <p className="mt-4 text-sm leading-6 text-slate-300">{plan.description}</p>
-
+            <div className="mt-8 inline-flex items-center rounded-full border border-slate-700 bg-slate-900 p-1">
+              {(['INR', 'USD'] as BillingCurrency[]).map((cur) => (
                 <button
+                  key={cur}
                   type="button"
-                  className={[
-                    'mt-8 w-full rounded-xl px-4 py-3 text-sm font-semibold transition-colors',
-                    plan.featured
-                      ? 'bg-sky-400 text-slate-950 hover:bg-sky-300'
-                      : 'bg-slate-100 text-slate-900 hover:bg-white',
-                  ].join(' ')}
+                  onClick={() => setCurrency(cur)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    currency === cur
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
                 >
-                  {plan.cta}
+                  {cur === 'INR' ? 'INR (₹)' : 'USD ($)'}
                 </button>
-
-                <ul className="mt-8 space-y-4">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-3 text-sm text-slate-200">
-                      <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-xs text-emerald-300">
-                        ✓
-                      </span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-6 pb-20 sm:px-8 lg:px-12">
-        <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8 md:p-12">
-          <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-300">Why teams switch</p>
-              <h3 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Everything you need to understand customer voice.
-              </h3>
-              <p className="mt-4 max-w-2xl text-lg text-slate-300">
-                Collect direct feedback, uncover trends in real time, and route insights to the people who can act on them fastest.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              {comparisons.map((item) => (
-                <div key={item} className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-sky-500/15 text-sm text-sky-300">
-                      ✓
-                    </span>
-                    <span className="text-sm font-medium text-slate-100">{item}</span>
-                  </div>
-                </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
 
-      <section className="mx-auto max-w-5xl px-6 pb-24 sm:px-8 lg:px-12">
-        <div className="rounded-3xl border border-sky-500/30 bg-gradient-to-r from-sky-500/15 to-violet-500/10 p-8 text-center sm:p-12">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-200">Start today</p>
-          <h3 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            See how FeedbackIQ can transform your customer experience.
-          </h3>
-          <p className="mx-auto mt-4 max-w-2xl text-slate-200">
-            Join product, support, and CX teams who use customer signals to make better decisions with less guesswork.
-          </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <button
-              type="button"
-              className="rounded-xl bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
-            >
-              Start free trial
-            </button>
-            <button
-              type="button"
-              className="rounded-xl border border-white/20 bg-slate-950/40 px-6 py-3 text-sm font-semibold text-white transition hover:border-slate-400"
-            >
-              Book a demo
-            </button>
+          <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            {plans.map((plan) => {
+              const featured = plan.code === 'growth';
+              return (
+                <div
+                  key={plan.code}
+                  className={[
+                    'relative flex flex-col rounded-3xl border p-7 shadow-2xl shadow-slate-950/30 transition-all duration-200',
+                    featured
+                      ? 'border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/30'
+                      : 'border-slate-800 bg-slate-900/70',
+                  ].join(' ')}
+                >
+                  {featured && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-sky-400 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-950">
+                      Most popular
+                    </div>
+                  )}
+
+                  <h2 className="text-xl font-semibold text-white">{plan.name}</h2>
+                  <div className="mt-5 flex items-end gap-1.5">
+                    <span className="text-4xl font-bold text-white">
+                      {formatPlanPrice(plan, currency)}
+                    </span>
+                    <span className="pb-1 text-sm text-slate-400">/{plan.billing_interval}</span>
+                  </div>
+
+                  <p className="mt-3 text-sm leading-6 text-slate-300">{plan.description}</p>
+
+                  <div className="mt-4 rounded-xl border border-slate-700/80 bg-slate-950/50 px-3.5 py-2.5 text-xs text-slate-200">
+                    <span className="font-semibold text-white">
+                      {plan.monthly_ai_credits.toLocaleString()}
+                    </span>{' '}
+                    external AI credits / mo
+                    <span className="block text-[11px] text-slate-400">
+                      {plan.allow_external_ai
+                        ? 'Cached records always cost 0 credits'
+                        : 'Includes unlimited local NLP analysis'}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={plan.code === 'free' ? '/signup' : `/dashboard/billing?plan=${plan.code}`}
+                    className={[
+                      'mt-6 block w-full rounded-xl px-4 py-3 text-center text-sm font-semibold transition-colors',
+                      featured
+                        ? 'bg-sky-400 text-slate-950 hover:bg-sky-300'
+                        : 'bg-slate-100 text-slate-900 hover:bg-white',
+                    ].join(' ')}
+                  >
+                    {plan.code === 'free' ? 'Get started free' : `Choose ${plan.name}`}
+                  </Link>
+
+                  <ul className="mt-7 space-y-3">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-200">
+                        <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
+                          <Check className="h-3 w-3" />
+                        </span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
