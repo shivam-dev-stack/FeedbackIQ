@@ -4,7 +4,7 @@
 
 FeedbackIQ helps multi-tenant teams collect unstructured customer feedback, analyze sentiment/topics/trends with a privacy-first AI pipeline, and act on **evidence-backed recommendations** traced directly to immutable customer feedback records.
 
-**Status:** Phases 0–5 implemented & verified against development Supabase.
+**Status:** Phases 0–6 implemented & verified against development Supabase.
 
 ---
 
@@ -15,14 +15,15 @@ FeedbackIQ helps multi-tenant teams collect unstructured customer feedback, anal
 - [x] **Phase 2 — Feedback Ingestion:** Standalone manual & batch API ingestion, CSV/XLSX upload to private Supabase Storage (`feedback-imports`), checksum & `content_hash` deduplication, raw feedback immutability trigger, background `document_import_jobs` processor, Feedback & Imports UI.
 - [x] **Phase 3 — AI Intelligence Engine:** Independent `app/ai/` package with replaceable provider interfaces, per-org AI data-processing policy (`allow_external_ai=false` by default), local deterministic NLP + optional `google-genai` (Gemini) adapter, normalization, language detection, PII redaction, prompt-injection defense, sentiment/emotions/aspects, topics, `pgvector` embeddings, cosine clustering, trend detection, caching/reprocessing, and zero-evidence-guarded recommendations.
 - [x] **Phase 4 — Analytics & Recommendations:** Organization & project analytics APIs, real DB-backed Overview & Insights dashboards, recommendation status workflow, Evidence Explorer joining exact supporting/contradicting feedback records, and AI Data-Processing Policy settings UI.
-- [x] **Phase 5 — Production Hardening:** Structured JSON logging & `X-Request-ID` tracing, centralized exception handlers, optional Sentry DSN hook, configurable sliding-window rate limiting, audit logs, data retention policy & purge, formula-neutralized CSV/JSON exports, slug-confirmed organization deletion, Web Locks cross-tab refresh coordination, Dockerfiles, `docker-compose.yml`, and GitHub Actions CI.
+- [x] **Phase 5 — Production Hardening:** Structured JSON logging & `X-Request-ID` tracing, centralized exception handlers, optional Sentry DSN hook, configurable sliding-window rate limiting, audit logs, data retention policy & purge, formula-neutralized CSV/JSON exports, slug-confirmed organization deletion, Web Locks cross-tab refresh coordination, Dockerfiles, `.dockerignore` files, `docker-compose.yml`, and GitHub Actions CI.
+- [x] **Phase 6 — Plans, Billing & AI Credit Allocation:** DB-backed plans catalog (`Free`, `Starter`, `Growth`, `Scale` with INR/USD pricing), lazy Free-tier provisioning, monthly quota enforcement (`max_projects`, `max_members`, `max_feedback_per_month`), append-only `credit_ledger` (local NLP costs **0 credits**; external AI deducts per uncached record), Razorpay checkout/webhook integration (HMAC-SHA256 verified + idempotent), live `/pricing` & `/dashboard/billing` UI, plus backend short-TTL auth/JWKS caching and frontend TanStack Query caching.
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, `lucide-react`
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2 (async via `asyncpg`), Pydantic 2, Alembic (`psycopg`), `openpyxl`, `supabase-py`, `google-genai` (optional external provider)
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, TanStack Query, `lucide-react`
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2 (async via `asyncpg`), Pydantic 2, Alembic (`psycopg`), PyJWT + `cryptography` (local JWKS & auth cache), `openpyxl`, `supabase-py`, `httpx` (Razorpay provider), `google-genai` (optional external provider)
 - **Database & Infra:** Supabase PostgreSQL (`pgvector 0.8.2`), PostgreSQL Row Level Security (RLS), Supabase Auth, private Supabase Storage
 
 ---
@@ -39,12 +40,12 @@ Next.js App Router (/api/:path* rewrite proxy)
    │
    ▼
 FastAPI Backend (backend/app/)
-   ├── core/          config, database, security (cookies/CSRF/Origin), permissions, storage, supabase
+   ├── core/          config, database, security (cookies/CSRF/Origin), auth_cache (JWKS + TTL), permissions, storage, supabase
    ├── dependencies/  auth & tenant context resolution, require_org_roles(...)
-   ├── repositories/  user, organization, project, document, feedback, ai, analytics
-   ├── services/      organization, project, document, feedback, file_parser, import_worker, analysis, analytics
+   ├── repositories/  user, organization, project, document, feedback, ai, analytics, governance, billing
+   ├── services/      organization, project, document, feedback, file_parser, import_worker, analysis, analytics, audit, billing, razorpay_provider
    ├── ai/            standalone 12-stage pipeline (providers: local + optional Gemini)
-   └── api/routes/    auth, users (/me), organizations, projects, documents, feedback, ai, analytics
+   └── api/routes/    auth, users (/me), organizations, projects, documents, feedback, ai, analytics, governance, billing
    │
    ▼
 Supabase PostgreSQL (+ pgvector + RLS) & Private Storage (feedback-imports)
@@ -125,6 +126,10 @@ Common optional backend variables:
 | `CORS_ALLOWED_ORIGINS` | `["http://localhost:3000"]` | CSV or JSON list of allowed browser origins |
 | `REFRESH_TOKEN_COOKIE_PATH` | `/api/auth` | Cookie scope matching the Next.js `/api` proxy |
 | `GEMINI_API_KEY` | unset | Optional external AI key (also requires per-org opt-in) |
+| `RAZORPAY_KEY_ID` | unset | Optional Razorpay API key ID for live checkout |
+| `RAZORPAY_KEY_SECRET` | unset | Optional Razorpay API secret (server-side only) |
+| `RAZORPAY_WEBHOOK_SECRET` | unset | Optional Razorpay webhook HMAC secret (`/webhooks/razorpay`) |
+| `AUTH_USER_CACHE_TTL_SECONDS` | `60` | Short-TTL auth verification cache (clamped by JWT `exp`) |
 
 Frontend variables (`frontend/feedbackiq/.env.local`):
 
@@ -148,7 +153,7 @@ alembic current
 alembic upgrade head
 ```
 
-Current head revision: **`20261224_0006`** (`124a86f0e9e8` → `20261224_0001` → `20261224_0002` → `20261224_0003` → `20261224_0004` → `20261224_0005` → `20261224_0006`).
+Current head revision: **`20261225_0007`** (`124a86f0e9e8` → `20261224_0001` → `20261224_0002` → `20261224_0003` → `20261224_0004` → `20261224_0005` → `20261224_0006` → `20261225_0007`).
 
 ### 6. Start Backend & Frontend
 
