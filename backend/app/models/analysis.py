@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -49,6 +49,22 @@ class AnalysisRun(Base):
 
     prompt_version: Mapped[str | None] = mapped_column(
         String(50),
+    )
+
+    embedding_provider: Mapped[str | None] = mapped_column(String(50))
+    embedding_model: Mapped[str | None] = mapped_column(String(100))
+    pipeline_version: Mapped[str | None] = mapped_column(String(30))
+    external_ai_used: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    reprocess_existing: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    cache_hits: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    cache_misses: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
 
     total_records: Mapped[int] = mapped_column(

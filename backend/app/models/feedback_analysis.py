@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, func, Index
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, func, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import UniqueConstraint
@@ -77,6 +77,32 @@ class FeedbackAnalysis(Base):
         JSONB,
     )
 
+    language: Mapped[str | None] = mapped_column(String(16))
+    normalized_text: Mapped[str | None] = mapped_column(Text)
+    redacted_text: Mapped[str | None] = mapped_column(Text)
+    pii_detected: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    pii_entities: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    prompt_injection_flagged: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    injection_signals: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    aspects: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    emotions: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    provider: Mapped[str | None] = mapped_column(String(50))
+    model_name: Mapped[str | None] = mapped_column(String(100))
+    prompt_version: Mapped[str | None] = mapped_column(String(50))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -100,4 +126,12 @@ class FeedbackAnalysis(Base):
         Index("idx_feedback_analyses_record_id", "feedback_record_id"),
         Index("idx_feedback_analyses_run_id", "analysis_run_id"),
         Index("idx_feedback_analyses_sentiment", "sentiment"),
+        Index(
+            "idx_feedback_analyses_cache_lookup",
+            "feedback_record_id",
+            "content_hash",
+            "provider",
+            "model_name",
+            "prompt_version",
+        ),
     )

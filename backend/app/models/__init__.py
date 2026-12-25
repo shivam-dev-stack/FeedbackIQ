@@ -10,6 +10,12 @@ from app.models.feedback_analysis import FeedbackAnalysis
 from app.models.project_analysis_summary import ProjectAnalysisSummary
 from app.models.recommendation import Recommendation
 from app.models.recommendation_evidence import RecommendationEvidence
+from app.models.ai_intelligence import (
+    OrganizationAIPolicy,
+    FeedbackEmbedding,
+    FeedbackCluster,
+    TrendSnapshot,
+)
 
 __all__ = [
     "Organization",
@@ -24,4 +30,8 @@ __all__ = [
     "ProjectAnalysisSummary",
     "Recommendation",
     "RecommendationEvidence",
+    "OrganizationAIPolicy",
+    "FeedbackEmbedding",
+    "FeedbackCluster",
+    "TrendSnapshot",
 ]

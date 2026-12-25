@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     MAX_IMPORT_ROWS: int = 10_000
     MAX_BATCH_FEEDBACK_ITEMS: int = 1_000
 
+    # AI Intelligence Engine settings (external providers remain disabled per org until explicitly opted in)
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
+    AI_PIPELINE_VERSION: str = "v1.0.0"
+    AI_PROMPT_VERSION: str = "v1"
+    LOCAL_EMBEDDING_DIMENSIONS: int = 64
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

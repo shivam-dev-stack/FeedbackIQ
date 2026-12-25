@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.routes import documents, feedback, organizations, projects, users
+from app.api.routes import ai, documents, feedback, organizations, projects, users
 from app.api.routes.auth import router as auth_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
@@ -37,6 +37,7 @@ app.include_router(organizations.router)
 app.include_router(projects.router)
 app.include_router(documents.router)
 app.include_router(feedback.router)
+app.include_router(ai.router)
 
 
 @app.get("/health")
